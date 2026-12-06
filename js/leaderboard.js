@@ -7,7 +7,8 @@ import { escapeHTML, pageHeading } from './design.js';
 import {
   listenToCollection,
   getAllDocuments,
-  ADMIN_UID
+  ADMIN_UID,
+  isAdmin
 } from './firebase.js';
 import { createTelemetrySVG, renderEmptyStateSVG } from './drivers.js';
 import { calculateSessionWins, calculateCumulativePoints } from './scoring.js';
@@ -124,12 +125,21 @@ async function renderLeaderboard() {
   // Cleanup previous listeners
   cleanupLeaderboard();
 
+  const adminExportAction = isAdmin()
+    ? `<button class="btn btn-primary btn-sm" id="btn-standings-export-season" style="display: inline-flex; align-items: center; gap: 6px;">⬇ Export Complete Season (.xlsx)</button>`
+    : '';
+
   page.innerHTML = `
-    ${pageHeading('THE CHAMPIONSHIP / STANDINGS', 'Chasing the top step.', 'Every prediction counts. This is where the season takes shape.', '<span class="season-label"><span class="status-dot"></span> LIVE STANDINGS</span>')}
+    ${pageHeading('THE CHAMPIONSHIP / STANDINGS', 'Chasing the top step.', 'Every prediction counts. This is where the season takes shape.', `<div style="display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">${adminExportAction}<span class="season-label"><span class="status-dot"></span> LIVE STANDINGS</span></div>`)}
     <div id="leaderboard-podium"></div>
     <div class="standings-live"><span>THE CLASSIFICATION</span><span>2026 SEASON POINTS</span></div>
     <div id="leaderboard-content"></div>
   `;
+
+  document.getElementById('btn-standings-export-season')?.addEventListener('click', async () => {
+    const { exportCompleteSeasonToExcel } = await import('./export.js?v=1.1.3');
+    exportCompleteSeasonToExcel();
+  });
 
   // 1. Try restoring from memory cache or session cache first for instant render (zero flash)
   let cached = null;

@@ -258,7 +258,15 @@ async function renderDashboard() {
               <h3 class="text-display-sm" style="margin-bottom: var(--space-1);">Manage Race</h3>
               <p class="text-body-sm text-muted">${activeRace.name} — ${isLocked ? 'Enter results' : 'Predictions open'}</p>
             </div>
-            <div style="display: flex; align-items: center; gap: var(--space-3);">
+            <div style="display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">
+              <button class="btn btn-primary btn-sm" id="btn-dashboard-export-season" style="display: inline-flex; align-items: center; gap: 6px;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                Export Complete Season (.xlsx)
+              </button>
               <button class="btn btn-secondary btn-sm" id="btn-dashboard-export" style="display: inline-flex; align-items: center; gap: 6px;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -274,6 +282,11 @@ async function renderDashboard() {
           </div>
         </div>
       `;
+      document.getElementById('btn-dashboard-export-season')?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const { exportCompleteSeasonToExcel } = await import('./export.js?v=1.1.3');
+        exportCompleteSeasonToExcel();
+      });
       document.getElementById('btn-dashboard-export')?.addEventListener('click', async (e) => {
         e.stopPropagation();
         const { openAdminExportModal } = await import('./export.js');
@@ -290,10 +303,20 @@ async function renderDashboard() {
               <h3 class="text-display-sm" style="margin-bottom: var(--space-1);">Activate Next Race</h3>
               <p class="text-body-sm text-muted">${nextUpcoming.name} (${nextUpcoming.circuit}) is ready for predictions.</p>
             </div>
-            <button class="btn btn-primary" id="btn-dashboard-activate">Activate Predictions →</button>
+            <div style="display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">
+              <button class="btn btn-secondary btn-sm" id="btn-dashboard-export-season" style="display: inline-flex; align-items: center; gap: 6px;">
+                ⬇ Export Complete Season (.xlsx)
+              </button>
+              <button class="btn btn-primary" id="btn-dashboard-activate">Activate Predictions →</button>
+            </div>
           </div>
         </div>
       `;
+      document.getElementById('btn-dashboard-export-season')?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const { exportCompleteSeasonToExcel } = await import('./export.js?v=1.1.3');
+        exportCompleteSeasonToExcel();
+      });
       document.getElementById('btn-dashboard-activate')?.addEventListener('click', (e) => {
         e.stopPropagation();
         showModal({
@@ -315,13 +338,45 @@ async function renderDashboard() {
         if (e.target.closest('button')) return;
         window.location.hash = '#races';
       });
+    } else if (admin) {
+      ctaContainer.innerHTML = `
+        <div class="card card-cta animate-card-enter" id="cta-admin-season-archive" style="margin-top: var(--space-4);">
+          <div class="card-body" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3);">
+            <div>
+              <h3 class="text-display-sm" style="margin-bottom: var(--space-1);">Season Archive & Admin Hub</h3>
+              <p class="text-body-sm text-muted">Export every round, session, prediction, score, bonus &amp; chat record into one weekend-wise Excel file.</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">
+              <button class="btn btn-primary" id="btn-dashboard-export-season" style="display: inline-flex; align-items: center; gap: 6px;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                Export Complete Season (.xlsx)
+              </button>
+              <button class="btn btn-secondary btn-sm" id="btn-dashboard-export">Export Session Excel</button>
+              <button class="btn btn-ghost btn-sm" onclick="window.location.hash='#races'">+ Manage Races</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('btn-dashboard-export-season')?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const { exportCompleteSeasonToExcel } = await import('./export.js?v=1.1.3');
+        exportCompleteSeasonToExcel();
+      });
+      document.getElementById('btn-dashboard-export')?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const { openAdminExportModal } = await import('./export.js');
+        openAdminExportModal();
+      });
     } else {
       ctaContainer.innerHTML = `
         <div class="empty-state" style="padding: var(--space-8);">
           ${renderEmptyStateSVG()}
           <h3 class="empty-state-title">No active race</h3>
           <p class="empty-state-text">Waiting for the next Grand Prix weekend to be activated.</p>
-          ${admin ? `<button class="btn btn-ghost" onclick="window.location.hash='#races'">+ New Race</button>` : ''}
         </div>
       `;
     }

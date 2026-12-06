@@ -587,7 +587,15 @@ export async function exportSessionToExcel(raceOrId, sessionKey) {
       validPredictions.forEach(p => {
         const userName = userMap[p.userId]?.displayName || 'Unknown';
         const isLocked = Boolean(p.lockedAt);
-        const lockTime = p.lockedAt ? new Date(p.lockedAt).toLocaleString() : 'Not locked';
+        let lockTime = 'Not locked';
+        if (p.lockedAt) {
+          const d = typeof p.lockedAt.toDate === 'function'
+            ? p.lockedAt.toDate()
+            : typeof p.lockedAt.seconds === 'number'
+              ? new Date(p.lockedAt.seconds * 1000)
+              : new Date(p.lockedAt);
+          lockTime = !isNaN(d.getTime()) ? d.toLocaleString() : 'Locked';
+        }
         const isYou = p.userId === currentUserId;
         const d1 = (!canViewOthers && !isYou) ? "[Hidden]" : (getDriver(p.order?.[0])?.code || '-');
         const d2 = (!canViewOthers && !isYou) ? "[Hidden]" : (getDriver(p.order?.[1])?.code || '-');
@@ -732,6 +740,18 @@ export async function openAdminExportModal(initialRaceId = null, initialSessionK
           <p class="modal-message">
             Download an official Excel (.xlsx) report for any session in the 2026 season. Includes finishing orders, player predictions, accuracy scores, bonus breakdowns, and overall leaderboard till that session.
           </p>
+
+          ${isAdmin() ? `
+            <div style="background: rgba(232, 0, 45, 0.08); border: 1px solid rgba(232, 0, 45, 0.35); border-radius: var(--radius-md); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+              <div style="min-width: 180px; flex: 1;">
+                <div style="font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent);">Admin Master Archive</div>
+                <div style="font-size: var(--text-xs); color: var(--text-secondary); margin-top: 2px;">Every round, session, prediction, score, bonus & chat log in one weekend-wise .xlsx workbook.</div>
+              </div>
+              <button class="btn btn-primary btn-sm" id="export-modal-complete-season" style="white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;">
+                ⬇ Export Complete Season
+              </button>
+            </div>
+          ` : ''}
 
           <div class="form-group">
             <label class="form-label" for="export-race-select" style="font-weight: 600; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);">
@@ -933,6 +953,28 @@ export async function openAdminExportModal(initialRaceId = null, initialSessionK
     closeModal();
     navigateTo('results', rId, sKey);
   });
+
+  // Admin One-Click Complete Season Archive action
+  document.getElementById('export-modal-complete-season')?.addEventListener('click', async () => {
+    const btn = document.getElementById('export-modal-complete-season');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Exporting Season...';
+    }
+    try {
+      await exportCompleteSeasonToExcel();
+    } finally {
+      closeModal();
+    }
+  });
+}
+
+/**
+ * Admin-only one-click export of the complete 2026 season master Excel workbook.
+ */
+export async function exportCompleteSeasonToExcel() {
+  const { exportCompleteSeasonToExcel: runSeasonExport } = await import('./season-export.js?v=1.1.3');
+  return runSeasonExport();
 }
 
 export { openAdminExportModal as openExportSessionModal };

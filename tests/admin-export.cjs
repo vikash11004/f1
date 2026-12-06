@@ -85,10 +85,12 @@ async function run() {
     console.log('Navigating to dashboard as Admin...');
     await page.goto(baseURL, { waitUntil: 'networkidle' });
 
-    // 1. Verify Dashboard Admin Export Button
+    // 1. Verify Dashboard Admin Export Buttons
     await page.locator('#cta-manage').waitFor();
     const dashboardExportBtn = page.locator('#btn-dashboard-export');
     assert.equal(await dashboardExportBtn.isVisible(), true, 'Admin should see Export Session button on dashboard');
+    const dashboardSeasonBtn = page.locator('#btn-dashboard-export-season');
+    assert.equal(await dashboardSeasonBtn.isVisible(), true, 'Admin should see Complete Season Export button on dashboard');
 
     // 2. Navigate to Race Calendar
     console.log('Navigating to Race Calendar...');
@@ -98,8 +100,14 @@ async function run() {
     const calendarExportBtn = page.locator('#btn-admin-export-calendar');
     assert.equal(await calendarExportBtn.isVisible(), true, 'Admin should see Export Session Excel in calendar toolbar');
 
+    const calendarSeasonBtn = page.locator('#btn-admin-export-season-calendar');
+    assert.equal(await calendarSeasonBtn.isVisible(), true, 'Admin should see Export Complete Season in calendar toolbar');
+
     const fabExportBtn = page.locator('#btn-fab-export-session');
     assert.equal(await fabExportBtn.isVisible(), true, 'Admin should see Export Session in FAB area');
+
+    const fabSeasonBtn = page.locator('#btn-fab-export-season');
+    assert.equal(await fabSeasonBtn.isVisible(), true, 'Admin should see Complete Season in FAB area');
 
     // 3. Test opening Admin Export Modal from toolbar
     console.log('Testing Admin Export Modal...');
@@ -109,6 +117,7 @@ async function run() {
     assert.equal(await page.locator('#export-session-select').isVisible(), true, 'Session select should be visible');
     assert.equal(await page.locator('#export-session-preview').isVisible(), true, 'Live session preview should be visible');
     assert.equal(await page.locator('#export-modal-download').isVisible(), true, 'Download button should be visible');
+    assert.equal(await page.locator('#export-modal-complete-season').isVisible(), true, 'Admin Complete Season button should be visible in modal');
 
     // Change race selection and check session updates
     await page.locator('#export-race-select').selectOption({ index: 1 }); // Chinese GP (Sprint)
@@ -181,6 +190,42 @@ async function run() {
     assert.ok(exportResult.sheetNames.includes('Overall Leaderboard'), 'Excel should contain Overall Leaderboard sheet');
     console.log('Exported file successfully:', exportResult.exportedFile);
     console.log('Generated sheets:', exportResult.sheetNames);
+
+    // 7. Test Standings Complete Season button & one-click real SheetJS workbook generation
+    console.log('Testing Admin Complete Season Excel export in browser...');
+    await page.locator('[data-page=leaderboard]').click();
+    await page.locator('#btn-standings-export-season').waitFor();
+    assert.equal(await page.locator('#btn-standings-export-season').isVisible(), true, 'Admin should see Export Complete Season button on Standings page');
+
+    const seasonExportResult = await page.evaluate(async () => {
+      let exportedFile = null;
+      let sheetNames = [];
+      let r1RowsCount = 0;
+      window.XLSX.writeFile = (wb, filename) => {
+        exportedFile = filename;
+        sheetNames = Array.from(wb.SheetNames || []);
+        const r1Sheet = wb.Sheets['R01 Australia'];
+        r1RowsCount = r1Sheet ? window.XLSX.utils.sheet_to_json(r1Sheet, { header: 1 }).length : 0;
+      };
+
+      const { exportCompleteSeasonToExcel } = await import('./js/export.js');
+      await exportCompleteSeasonToExcel();
+      return { exportedFile, sheetNames, r1RowsCount };
+    });
+
+    assert.ok(seasonExportResult.exportedFile, 'Complete Season Excel file should have been exported');
+    assert.match(seasonExportResult.exportedFile, /F1_Predict_2026_Complete_Season_Archive_.*\.xlsx/);
+    assert.ok(seasonExportResult.sheetNames.includes('Season Overview'), 'Should include Season Overview');
+    assert.ok(seasonExportResult.sheetNames.includes('Weekend Points Matrix'), 'Should include Weekend Points Matrix');
+    assert.ok(seasonExportResult.sheetNames.includes('Player Progression'), 'Should include Player Progression');
+    assert.ok(seasonExportResult.sheetNames.includes('All Bonuses & Stats'), 'Should include All Bonuses & Stats');
+    assert.ok(seasonExportResult.sheetNames.includes('Driver & Team Stats'), 'Should include Driver & Team Stats');
+    assert.ok(seasonExportResult.sheetNames.includes('R01 Australia'), 'Should include R01 Australia weekend sheet');
+    assert.ok(seasonExportResult.sheetNames.includes('R02 China'), 'Should include R02 China weekend sheet');
+    assert.ok(seasonExportResult.sheetNames.includes('Raw Predictions Log'), 'Should include Raw Predictions Log');
+    assert.ok(seasonExportResult.sheetNames.includes('Paddock Chat Log'), 'Should include Paddock Chat Log');
+    assert.ok(seasonExportResult.r1RowsCount > 25, `R01 Australia sheet should contain full metadata + session rows (got ${seasonExportResult.r1RowsCount})`);
+    console.log('Complete Season Excel exported cleanly:', seasonExportResult.exportedFile, `(${seasonExportResult.sheetNames.length} sheets)`);
 
     assert.equal(pageErrors.length, 0, `Page errors encountered: ${pageErrors.join(', ')}`);
     console.log('PASS: All Admin Excel export tests completed successfully!');

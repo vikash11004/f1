@@ -337,8 +337,10 @@ async function run() {
 
     const calendarExportBtn = userPage.locator('#btn-admin-export-calendar');
     assert.equal(await calendarExportBtn.isVisible(), true, 'Regular user should see Export Session Excel in calendar toolbar');
+    assert.equal(await userPage.locator('#btn-admin-export-season-calendar').count(), 0, 'Regular user must NOT see Complete Season Export button on Calendar');
     await calendarExportBtn.click();
     await userPage.locator('#export-modal-overlay').waitFor();
+    assert.equal(await userPage.locator('#export-modal-complete-season').count(), 0, 'Regular user must NOT see Complete Season Export button in Modal');
 
     // Verify modal elements
     assert.equal(await userPage.locator('#export-modal-view-results').isVisible(), true, 'Modal should contain View Results button');
@@ -437,9 +439,11 @@ async function run() {
     const editBtn = adminPage.locator('#btn-edit-results-breakdown');
     assert.equal(await editBtn.isVisible(), true, 'Admin should have Edit Results button in Results view');
 
-    // Verify Admin has "Export Excel" button in Results view
+    // Verify Admin has "Export Excel" & "Complete Season (.xlsx)" buttons in Results view
     const exportResultsBtn = adminPage.locator('#btn-export-results-breakdown');
     assert.equal(await exportResultsBtn.isVisible(), true, 'Admin should have Export Excel button in Results view');
+    const exportSeasonResultsBtn = adminPage.locator('#btn-results-export-season');
+    assert.equal(await exportSeasonResultsBtn.isVisible(), true, 'Admin should have Complete Season (.xlsx) button in Results view');
 
     assert.equal(adminErrors.length, 0, `Admin page errors: ${adminErrors.join(', ')}`);
     console.log('PASS: All Admin Results & Excel Export tests passed!');

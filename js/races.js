@@ -26,7 +26,7 @@ import {
   rowSkeletonHTML,
   formatRound
 } from './ui.js';
-import { openAdminExportModal, exportSessionToExcel } from './export.js';
+import { openAdminExportModal, exportSessionToExcel, exportCompleteSeasonToExcel } from './export.js?v=1.1.3';
 
 // Global cache for races to support event delegation across the app
 let _cachedRaces = [];
@@ -77,6 +77,16 @@ async function renderRaces(targetRaceId) {
       </div>
       <div style="display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">
         <span class="calendar-count" id="calendar-count"></span>
+        ${isAdmin() ? `
+          <button class="btn btn-sm btn-primary" id="btn-admin-export-season-calendar" style="padding: 4px 12px; font-size: var(--text-xs); display: inline-flex; align-items: center; gap: 6px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Export Complete Season (.xlsx)
+          </button>
+        ` : ''}
         <button class="btn btn-sm btn-secondary" id="btn-admin-export-calendar" style="padding: 4px 12px; font-size: var(--text-xs); display: inline-flex; align-items: center; gap: 6px;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -94,6 +104,9 @@ async function renderRaces(targetRaceId) {
     </div>
     ${isAdmin() ? `
       <div class="fab" style="display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-end;">
+        <button class="btn btn-primary btn-sm" id="btn-fab-export-season" style="box-shadow: var(--shadow-md); display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px;">
+          ⬇ Complete Season (.xlsx)
+        </button>
         <button class="btn btn-secondary btn-sm" id="btn-fab-export-session" style="box-shadow: var(--shadow-md); display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -144,6 +157,12 @@ async function renderRaces(targetRaceId) {
     });
 
     // Admin export handlers
+    document.getElementById('btn-admin-export-season-calendar')?.addEventListener('click', () => {
+      exportCompleteSeasonToExcel();
+    });
+    document.getElementById('btn-fab-export-season')?.addEventListener('click', () => {
+      exportCompleteSeasonToExcel();
+    });
     document.getElementById('btn-admin-export-calendar')?.addEventListener('click', () => {
       openAdminExportModal();
     });

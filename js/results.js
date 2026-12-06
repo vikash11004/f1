@@ -30,7 +30,7 @@ import { calculateSessionScore, sortByPredictedPosition, sortByActualPosition, c
 import { renderPredictionBuilder } from './predictions.js';
 import { showToast, navigateTo, formatRound } from './ui.js';
 import { escapeHTML } from './design.js';
-import { exportSessionToExcel, getCumulativeLeaderboardTillSession } from './export.js';
+import { exportSessionToExcel, exportCompleteSeasonToExcel, getCumulativeLeaderboardTillSession } from './export.js?v=1.1.3';
 
 /**
  * Render the results page (for both users and admin)
@@ -390,6 +390,9 @@ async function showResultsBreakdown(page, playerScores, officialOrder, raceId, s
           Export Excel
         </button>
         ${isAdmin() ? `
+          <button class="btn btn-primary btn-sm" id="btn-results-export-season" style="display: inline-flex; align-items: center; gap: 6px;" title="Admin only: Export complete 2026 season weekend-wise Excel archive">
+            ⬇ Complete Season (.xlsx)
+          </button>
           <button class="btn btn-sm ${isCurrentSessionLocked ? 'btn-ghost' : 'btn-danger'}" id="btn-admin-toggle-results-lock" style="display: inline-flex; align-items: center; gap: 5px;" title="${isCurrentSessionLocked ? 'Unlock predictions for unpredicted players' : 'Lock predictions for this session'}">
             ${isCurrentSessionLocked ? '🔓 Unlock Predictions' : '🔒 Lock Predictions'}
           </button>
@@ -1172,6 +1175,11 @@ async function showResultsBreakdown(page, playerScores, officialOrder, raceId, s
   // Export Results button (For all users and admin)
   document.getElementById('btn-export-results-breakdown')?.addEventListener('click', () => {
     exportSessionToExcel(raceId, session);
+  });
+
+  // Admin Complete Season Excel Export button
+  document.getElementById('btn-results-export-season')?.addEventListener('click', () => {
+    exportCompleteSeasonToExcel();
   });
 
   // Session tabs click handler
