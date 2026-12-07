@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/animations.css">
-  <link rel="stylesheet" href="styles/paddock.css?v=2027.1">
+  <link rel="stylesheet" href="styles/paddock.css?v=2027.2">
 
   <!-- Excel Export (SheetJS) -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -52,6 +52,7 @@
           <button class="nav-item" data-page="leaderboard" aria-label="Leaderboard">
             <span class="nav-number">04</span> Standings
           </button>
+          <button class="nav-item" data-page="championship">Drivers &amp; Teams</button>
           <a class="nav-item" id="season-nav" href="?season=2026#results">Archive</a>
         </nav>
 
@@ -78,6 +79,7 @@
       <section class="page" id="results-page"></section>
 
       <!-- Leaderboard Page -->
+      <section class="page" id="championship-page"></section>
       <section class="page" id="leaderboard-page"></section>
 
     </main>
@@ -166,7 +168,7 @@
     }
 
     const connectionTimer = setTimeout(showConnectionError, 15000);
-    import('./js/app.js?v=2027.1').then(() => clearTimeout(connectionTimer)).catch(error => {
+    import('./js/app.js?v=2027.2').then(() => clearTimeout(connectionTimer)).catch(error => {
       clearTimeout(connectionTimer);
       console.error('Unable to start the application:', error);
       showConnectionError();

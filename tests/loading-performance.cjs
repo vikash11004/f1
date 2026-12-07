@@ -144,6 +144,26 @@ async function run() {
     });
     assert.match(await page.locator('#results-grid .result-actual-driver').first().textContent(), /Actual P1: Pending/);
     await page.setViewportSize({width:1440, height:900});
+    await page.locator('[data-page=championship]').click();
+    await page.locator('#championship-page .championship-table').first().waitFor();
+    assert.equal(await page.locator('#championship-page .championship-table').count(), 2);
+    async function publishClassification(order) {
+      await page.evaluate(async order => {
+        const db = await import('/js/firebase.js');
+        await db.setDocument('results', 'r2_race', {raceId:'r2', session:'race', calculatedAt:1, order});
+      }, order);
+    }
+    const leader = page.locator('#championship-page tbody tr').first();
+    await publishClassification(['nor','pia','rus']);
+    await leader.filter({hasText:'Lando Norris'}).waitFor();
+    assert.equal(await leader.locator('td').last().textContent(), '25');
+    await publishClassification(['rus','nor','pia']);
+    await leader.filter({hasText:'George Russell'}).waitFor();
+    const team = page.locator('#championship-page table').nth(1).locator('tbody tr').first();
+    assert.match(await team.textContent(), /McLaren/);
+    assert.equal(await team.locator('td').last().textContent(), '33');
+    await page.locator('[data-page=leaderboard]').click();
+    await page.locator('#leaderboard-page.active').waitFor();
     await page.locator('#season-nav').click();
     await page.waitForURL('**/?season=2026#results');
     await page.locator('#results-view-mode').waitFor();

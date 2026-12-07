@@ -14,7 +14,7 @@ import {
   getDocument,
   updateDocument
 } from './firebase.js';
-import { SESSION_FULL_LABELS, SESSION_KEYS, isSessionLocked } from './seed.js';
+import { seedData, seasonSeedRecords, SESSION_FULL_LABELS, SESSION_KEYS, isSessionLocked } from './seed.js';
 import { createTelemetrySVG, renderEmptyStateSVG } from './drivers.js';
 import {
   navigateTo,
@@ -55,12 +55,29 @@ async function renderDashboard() {
   `;
 
   try {
+    let setupError = '';
+    if (isAdmin()) {
+      try { await seedData(); }
+      catch (error) { setupError = error.message; }
+    }
     // Fetch data in parallel
     const [races, users] = await Promise.all([
       getAllDocuments('races'),
       getAllDocuments('users')
     ]);
 
+    if (setupError || !races.length) {
+      const published = seasonSeedRecords().races;
+      const notice = document.createElement('section');
+      notice.className = 'card championship-table';
+      notice.innerHTML = `<h2>2027 calendar setup</h2>
+        <p>${setupError ? escapeHTML(setupError) : 'Season setup is waiting for an administrator to open the dashboard.'}</p>
+        ${isAdmin() ? '<button class="btn btn-secondary" type="button">Retry season setup</button>' : ''}
+        <details ${!races.length ? 'open' : ''}><summary>Published 2027 calendar · 24 rounds</summary><ol>${published.map(r =>
+          `<li>${escapeHTML(r.name)} · ${escapeHTML(r.startDate)}</li>`).join('')}</ol></details>`;
+      notice.querySelector('button')?.addEventListener('click', renderDashboard);
+      page.querySelector('#dashboard-grid').before(notice);
+    }
     const currentUser = auth.currentUser;
     const currentUserDoc = users.find(u => u.id === currentUser?.uid);
 

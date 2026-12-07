@@ -1901,3 +1901,5 @@ body:has(.side-panel.open, .modal-overlay) .chat-fab { visibility: hidden; }
 .weekend-lineup li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid var(--glass-border); }
 .weekend-lineup li:last-child { border:0; }
 .weekend-lineup li strong { font-family:var(--font-data); }
+.archive-season [data-page="championship"] { display:none; }
+.championship-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:var(--space-4); align-items:start; }

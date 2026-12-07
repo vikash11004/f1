@@ -17,7 +17,6 @@ import {
 } from './firebase.js';
 import { renderAuthShell } from './auth-view.js';
 import { escapeHTML, icon } from './design.js';
-import { seedData } from './seed.js';
 import { navigateTo, showToast } from './ui.js';
 import { initChat, cleanupChat } from './chat.js';
 
@@ -55,7 +54,7 @@ function initAuth(onReady) {
       // Initialize global chat
       initChat(user);
 
-      // Non-blocking background sync for user doc & seed data
+      // Create the signed-in player’s season profile in the background.
       (async () => {
         try {
           const userDoc = await getDocument('users', user.uid);
@@ -67,10 +66,7 @@ function initAuth(onReady) {
               wins: 0
             });
           }
-          if (isAdmin()) {
-            const seeded = await seedData();
-            if (seeded && location.hash === "#dashboard") navigateTo("dashboard");
-          }
+
         } catch (err) {
           console.error('[Auth] Background sync error:', err);
         }

@@ -1,3 +1,4 @@
+import { renderChampionship } from './championship.js';
 import { archiveMode } from './season.js';
 if (archiveMode) {
   document.body.classList.add('archive-season');
@@ -35,6 +36,7 @@ registerPage('auth', renderAuthScreen);
   }
 })();
 registerPage('dashboard', renderDashboard);
+registerPage('championship', renderChampionship);
 registerPage('races', renderRaces);
 registerPage('predict', (raceId, session) => {
   if (raceId && session) {

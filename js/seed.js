@@ -5,9 +5,9 @@ import { archiveMode, calendar2027 } from './season.js';
 // ============================================
 
 import {
-  db,
+  isAdmin,
   getAllDocuments,
-  createBatch,
+  createMissingDocuments,
   getDocRef
 } from './firebase.js';
 
@@ -205,79 +205,30 @@ function isSessionUnlockedByAdmin(race, session) {
   return Boolean(race.sessionLocks && race.sessionLocks[session] === false);
 }
 
-/**
- * Seed all 2026 data into Firestore on first run.
- * Checks if data already exists before writing.
- */
+export function seasonSeedRecords() {
+  const races = calendar2027.map(race => ({
+    id: 'r' + String(race.round).padStart(2, '0'),
+    name: race.name, circuit: race.circuit, country: race.country, countryFlag: race.flag,
+    round: race.round, weekendType: race.sprint ? 'sprint' : 'standard',
+    startDate: race.dates.weekend, raceDate: race.dates.race, status: 'upcoming'
+  }));
+  return { races, teams: TEAMS_2026, drivers: seasonDrivers.map(d => ({ ...d, photoUrl: '' })) };
+}
+
 async function seedData() {
-  try {
-    // Check if data already exists
-    if (archiveMode) return false;
-    const existingRaces = await getAllDocuments('races');
-    if (existingRaces.length > 0) {
-      console.log('[Seed] Data already exists — skipping seed.');
-      return false;
+  if (archiveMode || !isAdmin()) return false;
+  const groups = Object.entries(seasonSeedRecords());
+  const stored = await Promise.all(groups.map(([name]) => getAllDocuments(name)));
+  const missing = [];
+  groups.forEach(([name, records], i) => {
+    const ids = new Set(stored[i].map(doc => doc.id));
+    for (const {id, ...data} of records) {
+      if (!ids.has(id)) missing.push({ ref: getDocRef(name, id), data });
     }
-
-    console.log('[Seed] First run detected — seeding 2027 data...');
-
-    // Firestore batch has a limit of 500 operations
-    // We have 11 teams + 22 drivers + 22 races = 55 operations — well within limit
-    const batch = createBatch();
-
-    // Seed teams
-    for (const team of TEAMS_2026) {
-      const ref = getDocRef('teams', team.id);
-      batch.set(ref, {
-        name: team.name,
-        color: team.color,
-        engine: team.engine
-      });
-    }
-    console.log(`[Seed] Queued ${TEAMS_2026.length} teams`);
-
-    // Seed drivers
-    for (const driver of seasonDrivers) {
-      const ref = getDocRef('drivers', driver.id);
-      batch.set(ref, {
-        name: driver.name,
-        code: driver.code,
-        number: driver.number,
-        team: driver.team,
-        nationality: driver.nationality,
-        flag: driver.flag,
-        photoUrl: '' // fallback to initials
-      });
-    }
-    console.log(`[Seed] Queued ${seasonDrivers.length} drivers`);
-
-    // Seed races
-    for (const race of calendar2027) {
-      const raceId = `r${String(race.round).padStart(2, '0')}`;
-      const ref = getDocRef('races', raceId);
-      batch.set(ref, {
-        name: race.name,
-        circuit: race.circuit,
-        country: race.country,
-        countryFlag: race.flag,
-        round: race.round,
-        weekendType: race.sprint ? 'sprint' : 'standard',
-        startDate: race.dates.weekend,
-        raceDate: race.dates.race,
-        status: 'upcoming'
-      });
-    }
-    console.log(`[Seed] Queued ${calendar2027.length} races`);
-
-    // Commit batch
-    await batch.commit();
-    console.log('[Seed] ✓ All 2027 data seeded successfully!');
-    return true;
-
-  } catch (error) {
-    console.error('[Seed] Error seeding data:', error);
-    throw error;
-  }
+  });
+  if (!missing.length) return false;
+  // Recheck candidates inside a transaction in case two admin tabs repair at once.
+  return createMissingDocuments(missing);
 }
 
 // --- Exports ---

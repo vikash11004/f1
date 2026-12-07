@@ -8,6 +8,7 @@ import { auth, isAdmin } from './firebase.js';
 
 // --- State ---
 let currentPage = null;
+let cleanupCurrentPage;
 const pageRenderers = {};
 const toasts = [];
 let toastIdCounter = 0;
@@ -92,6 +93,8 @@ function navigateTo(page, ...params) {
  * @param {Array} params 
  */
 function showPage(pageName, params = []) {
+  if (typeof cleanupCurrentPage === "function") cleanupCurrentPage();
+  cleanupCurrentPage = undefined;
   // Hide all pages
   document.querySelectorAll('.page').forEach(p => {
     p.classList.remove('active');
@@ -109,7 +112,7 @@ function showPage(pageName, params = []) {
   // Call page renderer if registered
   const renderer = pageRenderers[pageName];
   if (renderer) {
-    renderer(...params);
+    cleanupCurrentPage = renderer(...params);
   }
 
   currentPage = pageName;

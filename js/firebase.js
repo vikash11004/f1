@@ -28,6 +28,7 @@ import {
   limit,
   getDocs,
   writeBatch,
+  runTransaction,
   onSnapshot,
   serverTimestamp,
   increment
@@ -175,7 +176,7 @@ function listenToCollection(collectionName, callback, filters = [], options = {}
   return onSnapshot(q, (snapshot) => {
     const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
     callback(docs);
-  });
+  }, options.onError);
 }
 
 /**
@@ -211,6 +212,20 @@ function createBatch() {
  */
 function getDocRef(collectionName, docId) {
   return doc(db, collectionPath(collectionName), docId);
+}
+
+export function createMissingDocuments(records) {
+  return runTransaction(db, async transaction => {
+    const snapshots = await Promise.all(records.map(record => transaction.get(record.ref)));
+    let created = false;
+    snapshots.forEach((snapshot, i) => {
+      if (!snapshot.exists()) {
+        transaction.set(records[i].ref, records[i].data);
+        created = true;
+      }
+    });
+    return created;
+  });
 }
 
 // --- Exports ---

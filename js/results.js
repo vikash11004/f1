@@ -1,4 +1,5 @@
-import { archiveMode, seasonStandings, driverIdentity } from './season.js';
+import { championshipTables } from './championship.js';
+import { archiveMode, driverIdentity } from './season.js';
 // ============================================
 // F1 PREDICTION LEAGUE — RESULTS
 // Official results · Player scores & breakdown · Excel export
@@ -513,14 +514,7 @@ async function showResultsBreakdown(page, playerScores, officialOrder, raceId, s
     });
 
     if (currentView === 'championship') {
-      const standings = seasonStandings(allResults, allRaces, getDriverById);
-      area.innerHTML = ['drivers', 'constructors'].map(kind => {
-        const rows = standings[kind];
-        const title = kind === 'drivers' ? 'Drivers' : 'Constructors';
-        return `<section class="card championship-table"><h2 class="text-display-sm">${title}’ championship</h2>
-          ${rows.length ? `<div class="table-responsive"><table class="score-breakdown"><thead><tr><th>Rank</th><th>${title}</th><th>Race wins</th><th>Points</th></tr></thead>
-          <tbody>${rows.map((row,i) => `<tr><td>${i+1}</td><td>${escapeHTML(kind === 'drivers' ? row.name : getTeamById(row.name)?.name || row.name)}</td><td>${row.finishes[0] || 0}</td><td>${row.points}</td></tr>`).join('')}</tbody></table></div>` : '<p>Standings begin with the first confirmed Sprint or race result.</p>'}</section>`;
-      }).join('');
+      area.innerHTML = championshipTables(allResults, allRaces);
       return;
     }
     if (currentView === 'official') {

@@ -138,18 +138,22 @@ export const getDocument = async (c, id) =>
   (data[c] || []).find((d) => d.id === id) || null;
 export const queryCollection = async (c, filters = []) =>
   (data[c] || []).filter((d) => filters.every(([k, op, v]) => d[k] === v));
+const subscribers = new Map();
 export const setDocument = async (c, id, d) => {
   window.__writes.push({ c, id, d });
   data[c] ??= [];
   const current = data[c].find((x) => x.id === id);
   if (current) Object.assign(current, d);
   else data[c].push({ id, ...d });
+  for (const fn of subscribers.get(c) || []) queueMicrotask(() => fn(data[c]));
 };
 export const updateDocument = setDocument;
 export const deleteDocument = async () => {};
 export const listenToCollection = (c, fn) => {
+  if (!subscribers.has(c)) subscribers.set(c, new Set());
+  subscribers.get(c).add(fn);
   queueMicrotask(() => fn(data[c] || []));
-  return () => {};
+  return () => subscribers.get(c).delete(fn);
 };
 export const listenToDocument = () => () => {};
 export const createBatch = () => {
@@ -193,3 +197,14 @@ export const getDoc = async () => ({ exists: () => false }),
   addDoc = async () => {},
   updateDoc = async () => {},
   deleteDoc = async () => {};
+
+export async function createMissingDocuments(records) {
+  let created = false;
+  for (const {ref, data} of records) {
+    if (!await getDocument(ref.coll, ref.id)) {
+      await setDocument(ref.coll, ref.id, data);
+      created = true;
+    }
+  }
+  return created;
+}
