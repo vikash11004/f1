@@ -1,3 +1,12 @@
+import { archiveMode } from './season.js';
+if (archiveMode) {
+  document.body.classList.add('archive-season');
+  const link = document.querySelector('#season-switch');
+  link.href = '?season=2027#dashboard';
+  link.textContent = 'Return to 2027';
+  Object.assign(document.querySelector('#season-nav'), {href:link.href, textContent:link.textContent});
+  document.querySelector('#footer-season').textContent = '2026';
+}
 // --- Import all modules ---
 import { initAuth, renderAuthScreen } from './auth.js';
 import { renderDashboard, cleanupDashboard } from './dashboard.js?v=1.1.3';
@@ -67,6 +76,8 @@ registerPage('results', async (raceId, session) => {
 
       if (targetRace) {
         renderResults(targetRace.id, targetSession);
+      } else {
+        document.querySelector('#results-page').innerHTML = '<div class="empty-state"><h2>No race weekends yet</h2><p>The season calendar will appear here once it has been seeded.</p></div>';
       }
     } catch (e) {
       console.warn('[App] Could not resolve default race for results:', e);

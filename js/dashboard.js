@@ -1,3 +1,4 @@
+import { nextSession, seasonYear } from './season.js';
 import { escapeHTML, icon, pageHeading, renderFlag } from './design.js';
 // ============================================
 // F1 PREDICTION LEAGUE — DASHBOARD
@@ -13,7 +14,7 @@ import {
   getDocument,
   updateDocument
 } from './firebase.js';
-import { SESSION_KEYS, isSessionLocked } from './seed.js';
+import { SESSION_FULL_LABELS, SESSION_KEYS, isSessionLocked } from './seed.js';
 import { createTelemetrySVG, renderEmptyStateSVG } from './drivers.js';
 import {
   navigateTo,
@@ -44,10 +45,11 @@ async function renderDashboard() {
 
   // Show skeleton
   page.innerHTML = `
-    ${pageHeading('THE PADDOCK / OVERVIEW', 'Every point starts here.', 'Your race weekend. Your predictions. Your shot at the top.', '<span class="season-label"><span class="status-dot"></span> 2026 SEASON</span>')}
+    ${pageHeading('THE PADDOCK / OVERVIEW', 'The 2027 paddock.', '24 Grands Prix · 10 Sprint weekends', '<span class="season-label"><span class="status-dot"></span> 2027 SEASON</span>')}
     <div class="dashboard-grid" id="dashboard-grid">
       ${cardSkeletonHTML(4)}
     </div>
+    <section id="weekend-schedule" aria-label="Weekend session schedule"></section>
     <div id="dashboard-cta" class="dashboard-cta"></div>
     <div id="season-overview"></div>
   `;
@@ -103,7 +105,22 @@ async function renderDashboard() {
       ? races.find(r => r.status === 'upcoming') 
       : null;
 
-    const displayRace = activeRace || nextUpcoming;
+    const displayRace = nextSession(races)?.race || activeRace || nextUpcoming;
+
+    if (displayRace) {
+      const sessions = SESSION_KEYS[displayRace.weekendType] || SESSION_KEYS.standard;
+      const rows = sessions.map(key => {
+        const start = displayRace.sessionTimes?.[key] || (key === 'race' ? displayRace.raceDate : '');
+        const exact = /T.*(?:Z|[+-]\d\d:\d\d)$/.test(start) && Number.isFinite(Date.parse(start));
+        const time = displayRace.cancelledSessions?.[key] ? 'Cancelled' : exact
+          ? new Intl.DateTimeFormat(undefined, {weekday:'short', hour:'numeric', minute:'2-digit', timeZoneName:'short'}).format(new Date(start))
+          : 'Time TBC';
+        return `<li><span>${SESSION_FULL_LABELS[key]}</span><strong>${escapeHTML(time)}</strong></li>`;
+      }).join('');
+      document.querySelector('#weekend-schedule').innerHTML = `<div class="card weekend-lineup">
+        <div><p class="eyebrow">Weekend schedule</p><h2 class="text-display-sm">${escapeHTML(displayRace.name)}</h2>
+        <p class="text-muted">${escapeHTML(displayRace.startDate || '')}</p></div><ul>${rows}</ul></div>`;
+    }
 
     // Sort users by season points for ranking (excluding admin accounts)
     const rankedUsers = [...users]
@@ -225,8 +242,8 @@ async function renderDashboard() {
     }
 
     // Start countdown if there's a race with date
-    if (displayRace?.raceDate) {
-      startCountdown(displayRace.raceDate);
+    if (displayRace) {
+      startCountdown(races);
     }
 
     // --- CTA ---
@@ -409,7 +426,7 @@ function renderNextRaceCard(race) {
     <div class="race-hero-copy">
       <p class="eyebrow"><span class="status-dot" style="background: ${open ? '#617b43' : '#7b816e'}"></span> ${label} <span> / </span> ${race.weekendType === 'sprint' ? 'SPRINT WEEKEND' : 'GRAND PRIX WEEKEND'}</p>
       <h2>${escapeHTML(race.name)}</h2><p class="race-hero-location">${escapeHTML(race.circuit)} · ${escapeHTML(race.country)}</p>
-      <div class="countdown" id="countdown-display" aria-label="Time until the race">
+      <p class="race-hero-location" id="session-clock-label"></p><div class="countdown" id="countdown-display" aria-label="Time until next session">
         <div class="countdown-unit"><span class="countdown-value" id="cd-days">--</span><span class="countdown-label">DAYS</span></div>
         <div class="countdown-unit"><span class="countdown-value" id="cd-hours">--</span><span class="countdown-label">HOURS</span></div>
         <div class="countdown-unit"><span class="countdown-value" id="cd-mins">--</span><span class="countdown-label">MINS</span></div>
@@ -417,7 +434,7 @@ function renderNextRaceCard(race) {
       </div>
       <div class="race-hero-footer"><span class="race-hero-link">${open ? 'Make your prediction' : 'Explore the race'} ${icon('arrow')}</span><span class="eyebrow">${renderFlag(race.countryFlag, 'flag-inline', race.country)} ${formatRound(race.round)}</span></div>
     </div>
-    <div class="race-hero-art"><img src="assets/race-car.svg" alt="" width="1000" height="760"><span class="race-hero-round">ROUND ${String(race.round).padStart(2, '0')} / 2026</span><span class="race-hero-art-label">TRUST YOUR RACING INSTINCT.</span></div>
+    <div class="race-hero-art"><img src="assets/race-car.svg" alt="" width="1000" height="760"><span class="race-hero-round">ROUND ${String(race.round).padStart(2, '0')} / ${seasonYear}</span><span class="race-hero-art-label">TRUST YOUR RACING INSTINCT.</span></div>
   </div>`;
 }
 
@@ -447,9 +464,16 @@ function renderRecentResultCard(race) {
  * Start countdown timer
  * @param {string} dateStr - ISO date string
  */
-function startCountdown(dateStr) {
+function startCountdown(races) {
   function update() {
-    const cd = getCountdown(dateStr);
+    const label = document.getElementById('session-clock-label');
+    if (!label || !document.querySelector('#dashboard-page.active')) { clearInterval(countdownInterval); return; }
+    const next = nextSession(races);
+    document.getElementById('countdown-display').classList.toggle('hidden', !next);
+    if (!next) { label.textContent = 'Next session time to be confirmed'; return; }
+    const description = next.race.name + ' · ' + SESSION_FULL_LABELS[next.key] + ' · ' + new Date(next.start).toLocaleString();
+    if (label.textContent !== description) label.textContent = description;
+    const cd = getCountdown(next.start);
     const days = document.getElementById('cd-days');
     const hours = document.getElementById('cd-hours');
     const mins = document.getElementById('cd-mins');

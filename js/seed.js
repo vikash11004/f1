@@ -1,3 +1,4 @@
+import { archiveMode, calendar2027 } from './season.js';
 // ============================================
 // F1 PREDICTION LEAGUE — SEED DATA
 // Teams · Drivers · Calendar · First-run Seeder
@@ -26,7 +27,7 @@ const TEAMS_2026 = [
 ];
 
 // --- 2026 Drivers (22 drivers) ---
-const DRIVERS_2026 = [
+const legacyDrivers = [
   // McLaren
   { id: "nor", name: "Lando Norris",         code: "NOR", number: 1,  team: "mclaren",      nationality: "British",        flag: "🇬🇧" },
   { id: "pia", name: "Oscar Piastri",        code: "PIA", number: 81, team: "mclaren",      nationality: "Australian",     flag: "🇦🇺" },
@@ -61,6 +62,15 @@ const DRIVERS_2026 = [
   { id: "per", name: "Sergio Pérez",         code: "PER", number: 11, team: "cadillac",     nationality: "Mexican",        flag: "🇲🇽" },
   { id: "bot", name: "Valtteri Bottas",      code: "BOT", number: 77, team: "cadillac",     nationality: "Finnish",        flag: "🇫🇮" },
 ];
+
+const seasonDrivers = archiveMode ? legacyDrivers : legacyDrivers.map(driver => {
+  if (driver.id === 'nor') return { ...driver, number: 4 };
+  if (driver.id === 'oco') return {
+    ...driver, id: 'cam', name: 'Rafael Câmara', code: 'CAM',
+    nationality: 'Brazilian', flag: '🇧🇷', number: ''
+  };
+  return driver;
+});
 
 // --- 2026 Race Calendar (22 rounds) ---
 const CALENDAR_2026 = [
@@ -164,7 +174,7 @@ function getTeamById(teamId) {
  * @returns {Object|undefined}
  */
 function getDriverById(driverId) {
-  return DRIVERS_2026.find(d => d.id === driverId);
+  return seasonDrivers.find(d => d.id === driverId);
 }
 
 /**
@@ -202,13 +212,14 @@ function isSessionUnlockedByAdmin(race, session) {
 async function seedData() {
   try {
     // Check if data already exists
-    const existingDrivers = await getAllDocuments('drivers');
-    if (existingDrivers.length > 0) {
+    if (archiveMode) return false;
+    const existingRaces = await getAllDocuments('races');
+    if (existingRaces.length > 0) {
       console.log('[Seed] Data already exists — skipping seed.');
       return false;
     }
 
-    console.log('[Seed] First run detected — seeding 2026 data...');
+    console.log('[Seed] First run detected — seeding 2027 data...');
 
     // Firestore batch has a limit of 500 operations
     // We have 11 teams + 22 drivers + 22 races = 55 operations — well within limit
@@ -226,7 +237,7 @@ async function seedData() {
     console.log(`[Seed] Queued ${TEAMS_2026.length} teams`);
 
     // Seed drivers
-    for (const driver of DRIVERS_2026) {
+    for (const driver of seasonDrivers) {
       const ref = getDocRef('drivers', driver.id);
       batch.set(ref, {
         name: driver.name,
@@ -238,10 +249,10 @@ async function seedData() {
         photoUrl: '' // fallback to initials
       });
     }
-    console.log(`[Seed] Queued ${DRIVERS_2026.length} drivers`);
+    console.log(`[Seed] Queued ${seasonDrivers.length} drivers`);
 
     // Seed races
-    for (const race of CALENDAR_2026) {
+    for (const race of calendar2027) {
       const raceId = `r${String(race.round).padStart(2, '0')}`;
       const ref = getDocRef('races', raceId);
       batch.set(ref, {
@@ -256,11 +267,11 @@ async function seedData() {
         status: 'upcoming'
       });
     }
-    console.log(`[Seed] Queued ${CALENDAR_2026.length} races`);
+    console.log(`[Seed] Queued ${calendar2027.length} races`);
 
     // Commit batch
     await batch.commit();
-    console.log('[Seed] ✓ All 2026 data seeded successfully!');
+    console.log('[Seed] ✓ All 2027 data seeded successfully!');
     return true;
 
   } catch (error) {
@@ -272,7 +283,8 @@ async function seedData() {
 // --- Exports ---
 export {
   TEAMS_2026,
-  DRIVERS_2026,
+  seasonDrivers as DRIVERS_2026,
+  seasonDrivers,
   CALENDAR_2026,
   SESSION_KEYS,
   SESSION_LABELS,

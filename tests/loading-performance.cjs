@@ -123,7 +123,7 @@ async function run() {
     await page.locator('#view-tab-scores').click();
     for (const [width, height] of [[1440, 900], [1024, 768], [820, 1180], [768, 1024], [600, 900], [375, 812], [320, 640], [844, 390]]) {
       await page.setViewportSize({ width, height });
-      for (const view of ['official', 'matrix', 'overall', 'scores']) {
+      for (const view of ['official', 'matrix', 'overall', 'championship', 'scores']) {
         await page.locator(`#view-tab-${view}`).click();
         if (view === 'overall') await page.locator('#btn-export-overall-direct').waitFor();
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false,
@@ -143,6 +143,15 @@ async function run() {
       await renderResults('r2', 'race');
     });
     assert.match(await page.locator('#results-grid .result-actual-driver').first().textContent(), /Actual P1: Pending/);
+    await page.setViewportSize({width:1440, height:900});
+    await page.locator('#season-nav').click();
+    await page.waitForURL('**/?season=2026#results');
+    await page.locator('#results-view-mode').waitFor();
+    assert.equal(await page.locator('#footer-season').textContent(), '2026');
+    assert.equal(await page.locator('.btn-predict-unlock').count(), 0);
+    await page.locator('#season-nav').click();
+    await page.waitForURL('**/?season=2027#dashboard');
+    await page.locator('#card-next-race').waitFor();
     assert.deepEqual(errors, []);
     console.log('PASS: concurrent reads, no duplicate session reads, score fallback, locked predictions and admin editing');
   } finally {

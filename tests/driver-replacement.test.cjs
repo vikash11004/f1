@@ -270,6 +270,8 @@ async function runTests() {
     scope: 'all_season'
   });
   allRaces = await firebase.getAllDocuments('races');
+  const substituteId = allSeasonResult.updatedRace.driverReplacements.alb.driverId;
+  assert.equal((await firebase.getDocument('drivers', substituteId)).name, 'Mick Schumacher');
   assert.equal(allSeasonResult.affectedCount, allRaces.length);
   for (const r of allRaces) {
     assert.equal(r.driverReplacements?.alb?.name, 'Mick Schumacher', `Race ${r.name} updated`);

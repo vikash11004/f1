@@ -1,10 +1,11 @@
+import { seasonYear } from './season.js';
 import { brand, icon } from './design.js';
 
 export function renderAuthShell(ready = false) {
   const page = document.getElementById('auth-page');
   page.innerHTML = `
     <div class="auth-shell">
-      <div class="auth-topbar"><a href="#auth" class="header-logo" aria-label="F1 Predict home">${brand}</a><span class="season-tag"><span class="status-dot"></span> THE 2026 SEASON</span></div>
+      <div class="auth-topbar"><a href="#auth" class="header-logo" aria-label="F1 Predict home">${brand}</a><span class="season-tag"><span class="status-dot"></span> THE ${seasonYear} SEASON</span></div>
       <div class="auth-layout">
         <section class="auth-story" aria-label="Welcome to F1 Predict">
           <div class="auth-story-top"><span class="eyebrow">FOR THE LOVE OF THE RACE</span><span class="story-edition">EST. 2026 / VOL. 01</span></div>
@@ -28,7 +29,7 @@ export function renderAuthShell(ready = false) {
                 <button type="submit" class="btn btn-primary auth-submit" id="auth-submit"><span>Enter the paddock</span>${icon('arrow')}</button>
               </fieldset>
             </form>
-            <p class="auth-switch"><span id="auth-switch-label">New to the grid?</span> <button id="auth-toggle" type="button" ${ready ? '' : 'disabled'}>Create an account ${icon('arrow', 'diagonal-arrow')}</button></p>
+            <p class="auth-switch" ${seasonYear === 2026 ? 'hidden' : ''}><span id="auth-switch-label">New to the grid?</span> <button id="auth-toggle" type="button" ${ready ? '' : 'disabled'}>Create an account ${icon('arrow', 'diagonal-arrow')}</button></p>
             <div class="connection-state ${ready ? 'hidden' : ''}" id="connection-state" role="status"><span class="status-dot"></span> Connecting to the paddock…</div>
             <div class="auth-footnote">${icon('trophy')} A little knowledge. A little instinct. All to play for.</div>
           </div>
@@ -36,7 +37,7 @@ export function renderAuthShell(ready = false) {
         </section>
       </div>
       <div class="auth-features"><div><span class="feature-index">01</span><div><h3>Call the grid.</h3><p>Pick your order for every session.</p></div>${icon('flag')}</div><div><span class="feature-index">02</span><div><h3>Make every point count.</h3><p>Turn your race knowledge into points.</p></div>${icon('grid')}</div><div><span class="feature-index">03</span><div><h3>Own the season.</h3><p>Climb the ranks. Take the bragging rights.</p></div>${icon('trophy')}</div></div>
-      <footer class="auth-bottom"><span>F1 PREDICT © 2026</span><span>AN INDEPENDENT LEAGUE. A SHARED OBSESSION.</span><span>PREDICT. COMPETE. REPEAT. ${icon('arrow', 'diagonal-arrow text-accent')}</span></footer>
+      <footer class="auth-bottom"><span>F1 PREDICT © ${seasonYear}</span><span>AN INDEPENDENT LEAGUE. A SHARED OBSESSION.</span><span>PREDICT. COMPETE. REPEAT. ${icon('arrow', 'diagonal-arrow text-accent')}</span></footer>
     </div>`;
 }
 

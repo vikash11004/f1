@@ -1,3 +1,4 @@
+import { archiveMode } from './season.js';
 // ============================================
 // F1 PREDICTION LEAGUE — AUTH
 // Login · Signup · Session · Error handling
@@ -58,7 +59,7 @@ function initAuth(onReady) {
       (async () => {
         try {
           const userDoc = await getDocument('users', user.uid);
-          if (!userDoc) {
+          if (!userDoc && !archiveMode) {
             await setDocument('users', user.uid, {
               displayName: user.displayName || user.email.split('@')[0],
               seasonPoints: 0,
@@ -67,7 +68,8 @@ function initAuth(onReady) {
             });
           }
           if (isAdmin()) {
-            await seedData();
+            const seeded = await seedData();
+            if (seeded && location.hash === "#dashboard") navigateTo("dashboard");
           }
         } catch (err) {
           console.error('[Auth] Background sync error:', err);

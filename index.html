@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="styles/animations.css">
-  <link rel="stylesheet" href="styles/paddock.css?v=1.0.7">
+  <link rel="stylesheet" href="styles/paddock.css?v=2027.1">
 
   <!-- Excel Export (SheetJS) -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -52,6 +52,7 @@
           <button class="nav-item" data-page="leaderboard" aria-label="Leaderboard">
             <span class="nav-number">04</span> Standings
           </button>
+          <a class="nav-item" id="season-nav" href="?season=2026#results">Archive</a>
         </nav>
 
         <div class="header-actions" id="header-actions"></div>
@@ -81,7 +82,7 @@
 
     </main>
 
-    <footer class="app-footer"><span>F1 PREDICT / THE 2026 SEASON</span><span>EVERY POSITION. EVERY POINT. <svg class="icon diagonal-arrow text-accent" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></span></footer>
+    <footer class="app-footer"><a class="btn btn-secondary btn-sm" id="season-switch" href="?season=2026#results">2026 archive</a><span>F1 PREDICT / THE <span id="footer-season">2027</span> SEASON</span><span>EVERY POSITION. EVERY POINT. <svg class="icon diagonal-arrow text-accent" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></span></footer>
 
     <!-- ===== OVERLAYS ===== -->
 
@@ -165,7 +166,7 @@
     }
 
     const connectionTimer = setTimeout(showConnectionError, 15000);
-    import('./js/app.js?v=1.1.3').then(() => clearTimeout(connectionTimer)).catch(error => {
+    import('./js/app.js?v=2027.1').then(() => clearTimeout(connectionTimer)).catch(error => {
       clearTimeout(connectionTimer);
       console.error('Unable to start the application:', error);
       showConnectionError();

@@ -1,3 +1,4 @@
+import { archiveMode, seasonStandings, driverIdentity } from './season.js';
 // ============================================
 // F1 PREDICTION LEAGUE — RESULTS
 // Official results · Player scores & breakdown · Excel export
@@ -16,6 +17,7 @@ import {
   serverTimestamp
 } from './firebase.js';
 import {
+  getDriverById,
   SESSION_KEYS,
   SESSION_LABELS,
   SESSION_FULL_LABELS,
@@ -105,13 +107,18 @@ async function processResults(raceId, session, officialOrder) {
       }
     }
 
-    // 1. Save the official result
-    await setDocument('results', `${raceId}_${session}`, {
+    const raceDoc = await getDocument('races', raceId);
+    const classification = officialOrder.map(id => driverIdentity(id, raceDoc, getDriverById));
+    // Save the driver identity at confirmation so later substitutions preserve earned points.
+    const batch = createBatch();
+    batch.set(getDocRef('results', `${raceId}_${session}`), {
       raceId,
       session,
       order: officialOrder,
+      classification,
+      draftOrder: null,
       calculatedAt: serverTimestamp()
-    }, true);
+    }, { merge: true });
 
     // 2. Get all predictions for this session
     const predictions = await queryCollection('predictions', [
@@ -119,10 +126,7 @@ async function processResults(raceId, session, officialOrder) {
       ['session', '==', session]
     ]);
 
-    const batch = createBatch();
-
     // Auto-complete the race if all non-voided sessions now have results
-    const raceDoc = await getDocument('races', raceId);
     if (raceDoc && raceDoc.status !== 'completed') {
       const allSessions = SESSION_KEYS[raceDoc.weekendType] || SESSION_KEYS.standard;
       const cancelledSessions = raceDoc.cancelledSessions || {};
@@ -302,24 +306,25 @@ async function showResultsBreakdown(page, playerScores, officialOrder, raceId, s
   const currentUserRank = currentUserScore ? (playerScores.indexOf(currentUserScore) + 1) : null;
   const currentUserName = userMap[currentUserId]?.displayName || 'You';
   const userHasPredicted = Boolean(currentUserScore);
-  const canViewOthers = isAdmin() || userHasPredicted;
+  const canViewOthers = (archiveMode && hasResults) || isAdmin() || userHasPredicted;
 
   // Check if session is currently open for prediction
   const isSessionCancelled = raceDoc?.cancelledSessions?.[session] === true;
   const isCurrentSessionLocked = isSessionLocked(raceDoc, session);
-  const canPredictSession = !isSessionCancelled && !isCurrentSessionLocked && !isAdmin();
+  const canPredictSession = !archiveMode && !isSessionCancelled && !isCurrentSessionLocked && !isAdmin();
 
   const sessionLabel = SESSION_FULL_LABELS[session] || session;
   const raceName = raceDoc?.name || 'Grand Prix';
 
   page.innerHTML = `
-    <div class="page-header" style="margin-bottom: var(--space-4);">
+    <div class="page-header season-masthead" style="margin-bottom: var(--space-4);">
+      <p class="eyebrow">${archiveMode ? "2026 ARCHIVE" : "2027 SEASON"} / SESSION RESULTS</p>
       <div style="display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">
-        <button class="btn btn-ghost btn-sm" id="btn-back-results">← Back to Races</button>
+        <button class="btn btn-ghost btn-sm" id="btn-back-results" ${archiveMode ? "disabled" : ""}>${archiveMode ? "2026 results archive" : "← Back to Races"}</button>
         <span class="badge-round text-display">${formatRound(raceDoc?.round || 1)}</span>
         <div>
           <h1 class="page-title text-display" style="margin-bottom: 0; font-size: var(--text-xl);">
-            ${raceName} — ${sessionLabel}
+            ${escapeHTML(raceName)} — ${escapeHTML(sessionLabel)}
           </h1>
           <p class="text-body-sm text-muted" style="margin: 0;">${escapeHTML(raceDoc?.circuit || '')} · ${escapeHTML(raceDoc?.country || '')}</p>
         </div>
@@ -390,7 +395,7 @@ async function showResultsBreakdown(page, playerScores, officialOrder, raceId, s
           Export Excel
         </button>
         ${isAdmin() ? `
-          <button class="btn btn-primary btn-sm" id="btn-results-export-season" style="display: inline-flex; align-items: center; gap: 6px;" title="Admin only: Export complete 2026 season weekend-wise Excel archive">
+          <button class="btn btn-primary btn-sm" id="btn-results-export-season" style="display: inline-flex; align-items: center; gap: 6px;" title="Export the complete season workbook">
             ⬇ Complete Season (.xlsx)
           </button>
           <button class="btn btn-sm ${isCurrentSessionLocked ? 'btn-ghost' : 'btn-danger'}" id="btn-admin-toggle-results-lock" style="display: inline-flex; align-items: center; gap: 5px;" title="${isCurrentSessionLocked ? 'Unlock predictions for unpredicted players' : 'Lock predictions for this session'}">
@@ -475,6 +480,7 @@ async function showResultsBreakdown(page, playerScores, officialOrder, raceId, s
           </svg>
           Overall Leaderboard
         </button>
+        <button class="toggle-option" data-view="championship" id="view-tab-championship">Drivers &amp; Constructors</button>
       </div>
 
       <div style="font-size: var(--text-xs); color: var(--text-muted);">
@@ -503,8 +509,20 @@ async function showResultsBreakdown(page, playerScores, officialOrder, raceId, s
     // Update toggle active buttons
     page.querySelectorAll('#results-view-mode .toggle-option').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.view === currentView);
+      btn.setAttribute('aria-pressed', String(btn.dataset.view === currentView));
     });
 
+    if (currentView === 'championship') {
+      const standings = seasonStandings(allResults, allRaces, getDriverById);
+      area.innerHTML = ['drivers', 'constructors'].map(kind => {
+        const rows = standings[kind];
+        const title = kind === 'drivers' ? 'Drivers' : 'Constructors';
+        return `<section class="card championship-table"><h2 class="text-display-sm">${title}’ championship</h2>
+          ${rows.length ? `<div class="table-responsive"><table class="score-breakdown"><thead><tr><th>Rank</th><th>${title}</th><th>Race wins</th><th>Points</th></tr></thead>
+          <tbody>${rows.map((row,i) => `<tr><td>${i+1}</td><td>${escapeHTML(kind === 'drivers' ? row.name : getTeamById(row.name)?.name || row.name)}</td><td>${row.finishes[0] || 0}</td><td>${row.points}</td></tr>`).join('')}</tbody></table></div>` : '<p>Standings begin with the first confirmed Sprint or race result.</p>'}</section>`;
+      }).join('');
+      return;
+    }
     if (currentView === 'official') {
       // ==========================================
       // VIEW 1: OFFICIAL CLASSIFICATION TABLE
@@ -778,7 +796,7 @@ async function showResultsBreakdown(page, playerScores, officialOrder, raceId, s
                           ${renderActualDriver(ds)}
                         </td>
                         <td><span class="badge" style="background: var(--glass-bg);">P${ds.predictedPos}</span></td>
-                        <td><span class="badge" style="background: rgba(255,255,255,0.05);">P${ds.actualPos}</span></td>
+                        <td><span class="badge" style="background: rgba(255,255,255,0.05);">${ds.actualPos === '-' ? '—' : 'P' + ds.actualPos}</span></td>
                         <td style="color: ${diffColor}; font-weight: 600;">
                           ${isExact ? '✓ Exact (0)' : `Off by ${ds.diff}`}
                         </td>
@@ -805,7 +823,7 @@ async function showResultsBreakdown(page, playerScores, officialOrder, raceId, s
             ` : ''}
           </div>
         `;
-      } else if (!isAdmin()) {
+      } else if (!isAdmin() && !archiveMode) {
         html += `
           <div class="card" style="background: rgba(232,0,45,0.06); border: 1px solid rgba(232,0,45,0.22); padding: var(--space-4) var(--space-5); border-radius: var(--radius-lg); margin-bottom: var(--space-6); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;">
             <div>
@@ -924,7 +942,7 @@ async function showResultsBreakdown(page, playerScores, officialOrder, raceId, s
                                 ${renderActualDriver(ds)}
                               </td>
                               <td>P${ds.predictedPos}</td>
-                              <td>P${ds.actualPos}</td>
+                              <td>${ds.actualPos === '-' ? '—' : 'P' + ds.actualPos}</td>
                               <td style="color: ${diffColor}; font-weight: 600;">${ds.diff === 0 ? '✓' : ds.diff}</td>
                               <td style="color: ${ds.points > 0 ? 'var(--accent)' : 'var(--text-muted)'}; font-weight: bold;">${ds.points}</td>
                             </tr>
@@ -1252,7 +1270,7 @@ async function renderResultsBreakdown(raceId, session, loadedResult = undefined)
       ]),
       loadResultsPageData()
     ]);
-    const officialOrder = existingResult?.order || [];
+    const officialOrder = existingResult?.calculatedAt ? existingResult.order || [] : [];
 
     const playerScores = await Promise.all(predictions.filter(pred => pred.order?.length).map(async pred => {
 

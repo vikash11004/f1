@@ -1,3 +1,4 @@
+import { seasonYear } from './season.js';
 // ============================================
 // F1 PREDICTION LEAGUE — COMPLETE SEASON EXCEL EXPORT
 // Admin-only master workbook with weekend-wise sheets & full audit data
@@ -11,7 +12,7 @@ import {
 } from './firebase.js';
 import {
   TEAMS_2026,
-  DRIVERS_2026,
+  seasonDrivers,
   SESSION_KEYS,
   SESSION_LABELS,
   SESSION_FULL_LABELS,
@@ -252,7 +253,7 @@ export function buildSeasonArchiveContext({
   const resolvedScores = {}; // `${userId}_${raceId}_${session}` -> scoreObj
   const sessionWinners = {}; // `${raceId}_${session}` -> { maxPts, winners: Set<userId> }
   const driverSeasonStats = {};
-  for (const d of DRIVERS_2026) {
+  for (const d of seasonDrivers) {
     driverSeasonStats[d.id] = {
       driverId: d.id,
       officialStarts: 0,
@@ -599,7 +600,7 @@ function buildSeasonOverviewSheet(ctx, weekendTabNames) {
   const leaderPts = players[0] ? (players[0].sessionsScored > 0 ? players[0].totalPoints : players[0].firestoreSeasonPoints) : 0;
 
   const rows = [
-    ["FORMULA 1 PREDICTION LEAGUE — COMPLETE 2026 SEASON MASTER ARCHIVE"],
+    [`FORMULA 1 PREDICTION LEAGUE — COMPLETE ${seasonYear} SEASON MASTER ARCHIVE`],
     [`Exported At: ${new Date().toLocaleString()}`],
     [`Exported By: Admin (${auth.currentUser?.email || ADMIN_UID})`],
     [],
@@ -687,7 +688,7 @@ function buildSeasonOverviewSheet(ctx, weekendTabNames) {
   });
 
   rows.push([]);
-  rows.push(["COMPLETE 2026 RACE CALENDAR & WEEKEND WINNERS"]);
+  rows.push([`COMPLETE ${seasonYear} RACE CALENDAR & WEEKEND WINNERS`]);
   rows.push([
     "Round",
     "Race ID",
@@ -1046,13 +1047,13 @@ function buildDriverAndTeamStatsSheet(ctx) {
     ["FORMULA 1 PREDICTION LEAGUE — TEAMS, ENGINES, DRIVERS & SUBSTITUTIONS"],
     ["Includes live Firestore constructor overrides and all weekend driver replacements"],
     [],
-    ["TABLE 1: 2026 TEAMS & POWER UNITS"],
+    [`TABLE 1: ${seasonYear} TEAMS & POWER UNITS`],
     ["Team ID", "Team Name", "Engine / Power Unit", "Brand Color", "Base Drivers"]
   ];
 
   for (const baseTeam of TEAMS_2026) {
     const liveTeam = getTeamById(baseTeam.id) || baseTeam;
-    const teamDrivers = DRIVERS_2026.filter(d => d.team === baseTeam.id).map(d => `${d.code} (#${d.number} ${d.name})`).join(' · ');
+    const teamDrivers = seasonDrivers.filter(d => d.team === baseTeam.id).map(d => `${d.code} (#${d.number} ${d.name})`).join(' · ');
     rows.push([liveTeam.id, liveTeam.name, liveTeam.engine, liveTeam.color, teamDrivers]);
   }
 
@@ -1077,7 +1078,7 @@ function buildDriverAndTeamStatsSheet(ctx) {
     "Total Fantasy Accuracy Pts Generated"
   ]);
 
-  const sortedDrivers = [...DRIVERS_2026].sort((a, b) => {
+  const sortedDrivers = [...seasonDrivers].sort((a, b) => {
     const stA = driverSeasonStats[a.id]?.totalFantasyPts || 0;
     const stB = driverSeasonStats[b.id]?.totalFantasyPts || 0;
     return stB - stA;
@@ -1134,7 +1135,7 @@ function buildDriverAndTeamStatsSheet(ctx) {
     }
   }
   if (subCount === 0) {
-    rows.push(["-", "-", "No driver substitutions were recorded during the 2026 season.", "", "", "", "", "", "", "", ""]);
+    rows.push(["-", "-", `No driver substitutions were recorded during the ${seasonYear} season.`, "", "", "", "", "", "", "", ""]);
   }
 
   return rows;
@@ -1584,7 +1585,7 @@ export function buildCompleteSeasonWorkbook(rawData) {
   appendSheet(workbook, usedNames, 'Paddock Chat Log', buildChatLogSheet(ctx));
 
   const dateStamp = new Date().toISOString().slice(0, 10);
-  const filename = `F1_Predict_2026_Complete_Season_Archive_${dateStamp}.xlsx`;
+  const filename = `F1_Predict_${seasonYear}_Complete_Season_Archive_${dateStamp}.xlsx`;
 
   return { workbook, filename, context: ctx };
 }
@@ -1607,7 +1608,7 @@ export async function exportCompleteSeasonToExcel() {
     return;
   }
 
-  showToast('Compiling Complete 2026 Season Archive (all weekends & stats)...', 'info', 4000);
+  showToast(`Compiling Complete ${seasonYear} Season Archive (all weekends & stats)...`, 'info', 4000);
 
   try {
     const [

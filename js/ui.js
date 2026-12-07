@@ -1,3 +1,4 @@
+import { archiveMode } from './season.js';
 // ============================================
 // F1 PREDICTION LEAGUE — UI
 // Hash Router · Toasts · Modals · Skeletons · Nav
@@ -62,6 +63,7 @@ function handleRouteChange() {
   }
 
 
+  if (archiveMode && !["auth", "results", "leaderboard"].includes(page)) { navigateTo("results"); return; }
   showPage(page, params);
 }
 
@@ -71,6 +73,10 @@ function handleRouteChange() {
  * @param {...string} params - additional URL params
  */
 function navigateTo(page, ...params) {
+  if (archiveMode && !['auth', 'results', 'leaderboard'].includes(page)) {
+    page = 'results';
+    params = [];
+  }
   const hash = params.length > 0 ? `${page}/${params.join('/')}` : page;
   if (window.location.hash === `#${hash}`) {
     // Force re-render even if hash hasn't changed

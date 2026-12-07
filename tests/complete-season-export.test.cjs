@@ -153,7 +153,7 @@ async function runTests() {
     messages
   });
 
-  assert.match(filename, /^F1_Predict_2026_Complete_Season_Archive_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  assert.match(filename, /^F1_Predict_2027_Complete_Season_Archive_\d{4}-\d{2}-\d{2}\.xlsx$/);
 
   const expectedSheets = [
     'Season Overview',

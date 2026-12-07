@@ -1,3 +1,4 @@
+import { archiveMode, collectionPath } from './season.js';
 // ============================================
 // F1 PREDICTION LEAGUE — FIREBASE
 // Init · Auth · Firestore Helpers · Admin Check
@@ -55,7 +56,7 @@ const ADMIN_UID = "HI5xCVYecISuzRVSdJAb6aHcuHe2";
  * Check if the currently logged-in user is the admin
  */
 function isAdmin() {
-  return auth.currentUser?.uid === ADMIN_UID;
+  return !archiveMode && auth.currentUser?.uid === ADMIN_UID;
 }
 
 // --- Firestore Helper Functions ---
@@ -67,7 +68,7 @@ function isAdmin() {
  * @returns {Promise<Object|null>}
  */
 async function getDocument(collectionName, docId) {
-  const docRef = doc(db, collectionName, docId);
+  const docRef = doc(db, collectionPath(collectionName), docId);
   const docSnap = await getDoc(docRef);
   if (docSnap.exists()) {
     return { id: docSnap.id, ...docSnap.data() };
@@ -83,7 +84,7 @@ async function getDocument(collectionName, docId) {
  * @param {boolean} merge - if true, merge with existing
  */
 async function setDocument(collectionName, docId, data, merge = false) {
-  const docRef = doc(db, collectionName, docId);
+  const docRef = doc(db, collectionPath(collectionName), docId);
   await setDoc(docRef, data, { merge });
 }
 
@@ -94,7 +95,7 @@ async function setDocument(collectionName, docId, data, merge = false) {
  * @param {Object} data 
  */
 async function updateDocument(collectionName, docId, data) {
-  const docRef = doc(db, collectionName, docId);
+  const docRef = doc(db, collectionPath(collectionName), docId);
   await updateDoc(docRef, data);
 }
 
@@ -104,7 +105,7 @@ async function updateDocument(collectionName, docId, data) {
  * @param {string} docId 
  */
 async function deleteDocument(collectionName, docId) {
-  const docRef = doc(db, collectionName, docId);
+  const docRef = doc(db, collectionPath(collectionName), docId);
   await deleteDoc(docRef);
 }
 
@@ -116,7 +117,7 @@ async function deleteDocument(collectionName, docId) {
  * @returns {Promise<Array>}
  */
 async function queryCollection(collectionName, filters = [], options = {}) {
-  let q = collection(db, collectionName);
+  let q = collection(db, collectionPath(collectionName));
   const constraints = [];
 
   for (const [field, operator, value] of filters) {
@@ -142,7 +143,7 @@ async function queryCollection(collectionName, filters = [], options = {}) {
  * @returns {Promise<Array>}
  */
 async function getAllDocuments(collectionName) {
-  const snapshot = await getDocs(collection(db, collectionName));
+  const snapshot = await getDocs(collection(db, collectionPath(collectionName)));
   return snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
@@ -155,7 +156,7 @@ async function getAllDocuments(collectionName) {
  * @returns {Function} unsubscribe function
  */
 function listenToCollection(collectionName, callback, filters = [], options = {}) {
-  let q = collection(db, collectionName);
+  let q = collection(db, collectionPath(collectionName));
   const constraints = [];
 
   for (const [field, operator, value] of filters) {
@@ -185,7 +186,7 @@ function listenToCollection(collectionName, callback, filters = [], options = {}
  * @returns {Function} unsubscribe function
  */
 function listenToDocument(collectionName, docId, callback) {
-  const docRef = doc(db, collectionName, docId);
+  const docRef = doc(db, collectionPath(collectionName), docId);
   return onSnapshot(docRef, (docSnap) => {
     if (docSnap.exists()) {
       callback({ id: docSnap.id, ...docSnap.data() });
@@ -209,7 +210,7 @@ function createBatch() {
  * @param {string} docId 
  */
 function getDocRef(collectionName, docId) {
-  return doc(db, collectionName, docId);
+  return doc(db, collectionPath(collectionName), docId);
 }
 
 // --- Exports ---

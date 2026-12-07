@@ -4,7 +4,7 @@
 // Dynamic driver substitution support
 // ============================================
 
-import { TEAMS_2026, DRIVERS_2026, getTeamById } from './seed.js';
+import { TEAMS_2026, seasonDrivers, getTeamById } from './seed.js';
 import { escapeHTML } from './design.js';
 
 // --- Team color map (cached) ---
@@ -15,7 +15,7 @@ for (const team of TEAMS_2026) {
 
 // --- Driver map (cached) ---
 const driverMap = {};
-for (const driver of DRIVERS_2026) {
+for (const driver of seasonDrivers) {
   driverMap[driver.id] = driver;
 }
 
@@ -113,7 +113,7 @@ function getDriver(driverId, race = currentRaceContext) {
  * @returns {Array}
  */
 function getAllDriversSorted(race = currentRaceContext) {
-  return DRIVERS_2026.map(d => getDriver(d.id, race)).sort((a, b) => {
+  return seasonDrivers.map(d => getDriver(d.id, race)).sort((a, b) => {
     const teamOrder = TEAMS_2026.findIndex(t => t.id === a.team) - TEAMS_2026.findIndex(t => t.id === b.team);
     if (teamOrder !== 0) return teamOrder;
     return a.number - b.number;

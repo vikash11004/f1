@@ -1872,3 +1872,32 @@ body:has(.side-panel.open, .modal-overlay) .chat-fab { visibility: hidden; }
     transform: translateX(-50%);
   }
 }
+
+.archive-season .nav-item[data-page="dashboard"], .archive-season .nav-item[data-page="races"],
+.archive-season #btn-back-results { display: none; }
+.session-times { display:grid; gap:12px; padding-bottom:24px; }
+.session-times label { display:grid; gap:4px; }
+.championship-table { padding:var(--space-4); margin-bottom:var(--space-4); }
+#results-view-mode { flex-wrap:wrap; }
+
+.season-masthead {
+  padding: clamp(16px,3vw,32px);
+  border-left: 4px solid var(--accent);
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+}
+.season-masthead .eyebrow { margin-bottom: 12px; }
+.archive-season .season-masthead { border-color: var(--text-muted); }
+#results-view-mode .toggle-option.active { box-shadow: inset 0 -2px var(--accent); }
+.weekend-lineup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr));
+  gap: var(--space-5);
+  padding: clamp(18px,3vw,32px);
+  margin-bottom: var(--space-5);
+  border-top: 2px solid var(--accent);
+}
+.weekend-lineup ul { list-style:none; padding:0; margin:0; }
+.weekend-lineup li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid var(--glass-border); }
+.weekend-lineup li:last-child { border:0; }
+.weekend-lineup li strong { font-family:var(--font-data); }

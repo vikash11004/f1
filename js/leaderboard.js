@@ -1,3 +1,4 @@
+import { seasonYear } from './season.js';
 import { escapeHTML, pageHeading } from './design.js';
 // ============================================
 // F1 PREDICTION LEAGUE — LEADERBOARD
@@ -33,7 +34,7 @@ let isInitialLoading = true;
  */
 function saveLeaderboardCache(users, winsMap, cumulativePoints) {
   try {
-    sessionStorage.setItem('f1_standings_cache', JSON.stringify({
+    sessionStorage.setItem(`f1_standings_cache_${seasonYear}`, JSON.stringify({
       users,
       winsMap,
       cumulativePoints,
@@ -46,7 +47,7 @@ function saveLeaderboardCache(users, winsMap, cumulativePoints) {
 
 function loadLeaderboardCache() {
   try {
-    const raw = sessionStorage.getItem('f1_standings_cache');
+    const raw = sessionStorage.getItem(`f1_standings_cache_${seasonYear}`);
     if (!raw) return null;
     const data = JSON.parse(raw);
     // Valid for 30 minutes
@@ -132,7 +133,7 @@ async function renderLeaderboard() {
   page.innerHTML = `
     ${pageHeading('THE CHAMPIONSHIP / STANDINGS', 'Chasing the top step.', 'Every prediction counts. This is where the season takes shape.', `<div style="display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">${adminExportAction}<span class="season-label"><span class="status-dot"></span> LIVE STANDINGS</span></div>`)}
     <div id="leaderboard-podium"></div>
-    <div class="standings-live"><span>THE CLASSIFICATION</span><span>2026 SEASON POINTS</span></div>
+    <div class="standings-live"><span>THE CLASSIFICATION</span><span>${seasonYear} SEASON POINTS</span></div>
     <div id="leaderboard-content"></div>
   `;
 

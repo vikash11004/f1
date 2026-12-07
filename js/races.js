@@ -1,3 +1,4 @@
+import { seasonYear } from './season.js';
 import { escapeHTML, icon, pageHeading, renderFlag } from './design.js';
 // ============================================
 // F1 PREDICTION LEAGUE — RACES
@@ -70,7 +71,7 @@ async function renderRaces(targetRaceId) {
   if (!page) return;
 
   page.innerHTML = `
-    ${pageHeading('THE SEASON / RACE CALENDAR', 'Around the world. All in.', 'One season. Every circuit. A new chance to get it right.', '<span class="season-label">2026 WORLD CHAMPIONSHIP</span>')}
+    ${pageHeading('THE SEASON / RACE CALENDAR', 'Around the world. All in.', 'One season. Every circuit. A new chance to get it right.', '<span class="season-label">2027 WORLD CHAMPIONSHIP</span>')}
     <div class="calendar-toolbar">
       <div class="calendar-filters" role="group" aria-label="Filter races">
         ${[['all', 'All races'], ['upcoming', 'Upcoming'], ['active', 'Open now'], ['completed', 'Completed']].map(([value, label]) => `<button class="filter-btn ${calendarFilter === value ? 'active' : ''}" data-filter="${value}" aria-pressed="${calendarFilter === value}">${label}</button>`).join('')}
@@ -186,7 +187,7 @@ function applyCalendarFilter() {
   const races = calendarFilter === 'all' ? _cachedRaces : _cachedRaces.filter(race => race.status === calendarFilter);
   renderRaceList(races);
   const count = document.getElementById('calendar-count');
-  if (count) count.textContent = `${String(races.length).padStart(2, '0')} RACE${races.length === 1 ? '' : 'S'} / 2026`;
+  if (count) count.textContent = `${String(races.length).padStart(2, '0')} RACE${races.length === 1 ? '' : 'S'} / ${seasonYear}`;
 }
 
 /**
@@ -404,6 +405,9 @@ function openRacePanel(race) {
       <button class="btn btn-icon btn-ghost" id="close-panel" aria-label="Close panel">✕</button>
     </div>
     <div class="side-panel-body">
+      ${admin ? `<form id="session-times" class="session-times"><h3>Session starts (UTC)</h3>
+        ${sessions.map(s => `<label>${SESSION_LABELS[s]}<input class="form-input" type="datetime-local" name="${s}" value="${escapeHTML((race.sessionTimes?.[s] || '').slice(0,16))}"></label>`).join('')}
+        <button class="btn btn-secondary">Save session times</button></form>` : ''}
       <div style="margin-bottom: var(--space-6);">
         <span class="text-label">Status</span>
         <div style="margin-top: var(--space-2);">
@@ -526,7 +530,7 @@ function openRacePanel(race) {
             ` : ''}
           ` : `
             <div style="background: var(--glass-bg); border: 1px dashed var(--glass-border); padding: 8px 12px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: space-between;">
-              <span class="text-body-sm text-muted">Standard 2026 driver grid (22 drivers)</span>
+              <span class="text-body-sm text-muted">Standard ${seasonYear} driver grid (22 drivers)</span>
               ${admin ? `
                 <button class="btn btn-sm btn-ghost" id="btn-quick-add-sub" style="font-size: var(--text-xs); padding: 2px 8px; color: var(--accent);">+ Sub Driver</button>
               ` : ''}
@@ -591,6 +595,23 @@ function openRacePanel(race) {
   `;
 
   openSidePanel(html);
+  document.querySelector('#session-times')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const times = {};
+    for (const key of sessions) {
+      const value = form.elements[key].value;
+      if (value) times[key] = new Date(value + ':00Z').toISOString();
+    }
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+      await updateDocument('races', race.id, {sessionTimes: times});
+      race.sessionTimes = times;
+      showToast('Session times saved (UTC)', 'success');
+    } catch { showToast('Could not save session times', 'error'); }
+    finally { button.disabled = false; }
+  });
 
   // --- Event Listeners ---
   document.getElementById('close-panel')?.addEventListener('click', closeSidePanel);
@@ -890,7 +911,7 @@ function openNewRacePanel() {
         </div>
         <div class="form-group">
           <label class="form-label" for="race-start-date">Weekend Dates</label>
-          <input class="form-input" type="text" id="race-start-date" placeholder="6–8 Mar 2026">
+          <input class="form-input" type="text" id="race-start-date" placeholder="12–14 Mar ${seasonYear}">
         </div>
         <div class="form-group">
           <label class="form-label">Weekend Type</label>

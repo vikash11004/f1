@@ -1,3 +1,4 @@
+import { seasonYear, archiveMode } from './season.js';
 // ============================================
 // F1 PREDICTION LEAGUE — EXCEL EXPORT SERVICE
 // Admin and player Excel (.xlsx) session exports
@@ -248,7 +249,7 @@ export async function exportSessionToExcel(raceOrId, sessionKey) {
     let officialResultOrder = null;
     try {
       const resultDoc = await getDocument('results', `${race.id}_${sessionKey}`);
-      if (resultDoc && Array.isArray(resultDoc.order) && resultDoc.order.length > 0) {
+      if (resultDoc?.calculatedAt && Array.isArray(resultDoc.order) && resultDoc.order.length > 0) {
         officialResultOrder = resultDoc.order;
       }
     } catch (e) {
@@ -306,7 +307,7 @@ export async function exportSessionToExcel(raceOrId, sessionKey) {
 
     const currentUserId = auth.currentUser?.uid;
     const currentUserPred = validPredictions.find(p => p.userId === currentUserId);
-    const canViewOthers = isAdmin() || Boolean(currentUserPred);
+    const canViewOthers = (archiveMode && Boolean(officialResultOrder?.length)) || isAdmin() || Boolean(currentUserPred);
 
     const workbook = window.XLSX.utils.book_new();
 
@@ -738,7 +739,7 @@ export async function openAdminExportModal(initialRaceId = null, initialSessionK
         </div>
         <div class="modal-body" style="display: flex; flex-direction: column; gap: var(--space-4);">
           <p class="modal-message">
-            Download an official Excel (.xlsx) report for any session in the 2026 season. Includes finishing orders, player predictions, accuracy scores, bonus breakdowns, and overall leaderboard till that session.
+            Download an official Excel (.xlsx) report for any session in the ${seasonYear} season. Includes finishing orders, player predictions, accuracy scores, bonus breakdowns, and overall leaderboard till that session.
           </p>
 
           ${isAdmin() ? `
@@ -841,7 +842,7 @@ export async function openAdminExportModal(initialRaceId = null, initialSessionK
     try {
       // Check results
       const resDoc = await getDocument('results', `${rId}_${sKey}`);
-      const hasResults = Boolean(resDoc?.order?.length);
+      const hasResults = Boolean(resDoc?.calculatedAt && resDoc.order?.length);
 
       // Check predictions
       const preds = await queryCollection('predictions', [
@@ -970,7 +971,7 @@ export async function openAdminExportModal(initialRaceId = null, initialSessionK
 }
 
 /**
- * Admin-only one-click export of the complete 2026 season master Excel workbook.
+ * Admin-only one-click export of the complete ${seasonYear} season master Excel workbook.
  */
 export async function exportCompleteSeasonToExcel() {
   const { exportCompleteSeasonToExcel: runSeasonExport } = await import('./season-export.js?v=1.1.3');

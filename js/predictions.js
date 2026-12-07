@@ -14,7 +14,7 @@ import {
   serverTimestamp
 } from './firebase.js';
 import {
-  DRIVERS_2026,
+  seasonDrivers,
   SESSION_KEYS,
   SESSION_LABELS,
   SESSION_FULL_LABELS,
@@ -185,8 +185,8 @@ async function renderPredictionBuilder(raceId, sessionKey, resultsMode = false, 
     let existingOrder = [];
     if (resultsMode) {
       const existingResult = resultDocs[sessions.indexOf(currentSession)];
-      if (existingResult?.order) {
-        existingOrder = existingResult.order;
+      if (existingResult?.order || existingResult?.draftOrder) {
+        existingOrder = existingResult.draftOrder ?? existingResult.order;
       }
       if (existingResult?.calculatedAt) {
         if (!editMode) {
@@ -236,7 +236,7 @@ async function renderPredictionBuilder(raceId, sessionKey, resultsMode = false, 
     }
 
     // Initialize order and pool
-    const allDriverIds = DRIVERS_2026.map(d => d.id);
+    const allDriverIds = seasonDrivers.map(d => d.id);
     orderedDrivers = existingOrder.filter(id => allDriverIds.includes(id));
     poolDrivers = allDriverIds.filter(id => !orderedDrivers.includes(id));
 
@@ -966,7 +966,7 @@ function removeDriver(driverId) {
   // Remove from order
   orderedDrivers = orderedDrivers.filter(id => id !== driverId);
   // Add back to pool (in original order)
-  const allIds = DRIVERS_2026.map(d => d.id);
+  const allIds = seasonDrivers.map(d => d.id);
   poolDrivers.push(driverId);
   poolDrivers.sort((a, b) => allIds.indexOf(a) - allIds.indexOf(b));
 
@@ -1022,7 +1022,7 @@ async function performSave() {
       await setDocument('results', `${currentRace.id}_${currentSession}`, {
         raceId: currentRace.id,
         session: currentSession,
-        order: orderedDrivers,
+        draftOrder: orderedDrivers,
         updatedAt: serverTimestamp()
       }, true);
     } else {
@@ -1162,6 +1162,7 @@ async function handleConfirmResults() {
       : 'This will trigger score calculation for all players who made predictions for this session.',
     confirmText: isUpdate ? 'Update Results ✓' : 'Confirm Results ✓',
     onConfirm: async () => {
+      clearTimeout(saveTimeout);
       await processResults(currentRace.id, currentSession, orderedDrivers);
     }
   });

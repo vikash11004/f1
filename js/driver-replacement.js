@@ -12,7 +12,7 @@ import {
   serverTimestamp
 } from './firebase.js';
 import {
-  DRIVERS_2026,
+  seasonDrivers,
   TEAMS_2026,
   getTeamById
 } from './seed.js';
@@ -93,9 +93,9 @@ export async function applyDriverReplacement({ race, originalDriverId, replaceme
     throw new Error('Invalid race specification.');
   }
 
-  const baseDriver = DRIVERS_2026.find(d => d.id === originalDriverId);
+  const baseDriver = seasonDrivers.find(d => d.id === originalDriverId);
   if (!baseDriver) {
-    throw new Error(`Driver with ID "${originalDriverId}" not found in 2026 grid.`);
+    throw new Error(`Driver with ID "${originalDriverId}" not found in the season grid.`);
   }
 
   const cleanName = (replacementData.name || '').trim();
@@ -123,6 +123,15 @@ export async function applyDriverReplacement({ race, originalDriverId, replaceme
     updatedAt: new Date().toISOString()
   };
 
+  const normalizedName = cleanName.normalize('NFKC').toLowerCase();
+  const rosterDriver = seasonDrivers.find(driver => driver.name.normalize('NFKC').toLowerCase() === normalizedName);
+  const driverId = rosterDriver?.id || 'sub-' + encodeURIComponent(normalizedName);
+  payload.driverId = driverId;
+  const batch = createBatch();
+  if (!rosterDriver) batch.set(getDocRef('drivers', driverId), {
+    name: cleanName, code: cleanCode, number: cleanNumber, nationality: payload.nationality,
+    flag: payload.flag, team: payload.team, substitute: true
+  }, { merge: true });
   let affectedCount = 0;
   let updatedTargetRace = { ...race };
 
@@ -131,9 +140,7 @@ export async function applyDriverReplacement({ race, originalDriverId, replaceme
     const existingReplacements = { ...(race.driverReplacements || {}) };
     existingReplacements[originalDriverId] = payload;
 
-    await updateDocument('races', race.id, {
-      driverReplacements: existingReplacements
-    });
+    batch.update(getDocRef('races', race.id), {driverReplacements: existingReplacements});
 
     updatedTargetRace.driverReplacements = existingReplacements;
     affectedCount = 1;
@@ -144,7 +151,6 @@ export async function applyDriverReplacement({ race, originalDriverId, replaceme
     const targetRound = Number(race.round) || 1;
     const eligibleRaces = allRaces.filter(r => (Number(r.round) || 1) >= targetRound);
 
-    const batch = createBatch();
     for (const r of eligibleRaces) {
       const rep = { ...(r.driverReplacements || {}) };
       rep[originalDriverId] = payload;
@@ -153,13 +159,11 @@ export async function applyDriverReplacement({ race, originalDriverId, replaceme
         updatedTargetRace.driverReplacements = rep;
       }
     }
-    await batch.commit();
     affectedCount = eligibleRaces.length;
 
   } else if (scope === 'all_season') {
     // All 2026 races
     const allRaces = await getAllDocuments('races');
-    const batch = createBatch();
     for (const r of allRaces) {
       const rep = { ...(r.driverReplacements || {}) };
       rep[originalDriverId] = payload;
@@ -168,9 +172,9 @@ export async function applyDriverReplacement({ race, originalDriverId, replaceme
         updatedTargetRace.driverReplacements = rep;
       }
     }
-    await batch.commit();
     affectedCount = allRaces.length;
-  }
+  } else { throw new Error("Unknown replacement scope"); }
+  await batch.commit();
 
   return { affectedCount, updatedRace: updatedTargetRace };
 }
@@ -263,14 +267,14 @@ export function openDriverReplacementModal({ race, preselectedDriverId = null, o
   // Determine initial selected team and driver
   let initialDriver = null;
   if (preselectedDriverId) {
-    initialDriver = DRIVERS_2026.find(d => d.id === preselectedDriverId);
+    initialDriver = seasonDrivers.find(d => d.id === preselectedDriverId);
   }
   if (!initialDriver) {
     // Prefer un-substituted driver so admin can cleanly add another replacement
-    initialDriver = DRIVERS_2026.find(d => !activeDriverIdMap[d.id]);
+    initialDriver = seasonDrivers.find(d => !activeDriverIdMap[d.id]);
   }
   if (!initialDriver) {
-    initialDriver = DRIVERS_2026[0];
+    initialDriver = seasonDrivers[0];
   }
 
   const initialTeamId = initialDriver.team;
@@ -589,7 +593,7 @@ export function openDriverReplacementModal({ race, preselectedDriverId = null, o
     const teamId = teamSelect.value;
     const team = getTeamById(teamId);
     const teamColor = getTeamColor(teamId);
-    const teamDrivers = DRIVERS_2026.filter(d => d.team === teamId);
+    const teamDrivers = seasonDrivers.filter(d => d.team === teamId);
 
     if (teamIndicator) {
       teamIndicator.style.color = teamColor;
@@ -649,7 +653,7 @@ export function openDriverReplacementModal({ race, preselectedDriverId = null, o
 
   const updateRestoreButton = () => {
     const existingRep = activeDriverIdMap[selectedOriginalDriverId]?.replacement;
-    const base = DRIVERS_2026.find(d => d.id === selectedOriginalDriverId);
+    const base = seasonDrivers.find(d => d.id === selectedOriginalDriverId);
 
     if (existingRep && base) {
       restoreBtnContainer.innerHTML = `
@@ -671,7 +675,7 @@ export function openDriverReplacementModal({ race, preselectedDriverId = null, o
   };
 
   const updateLivePreview = () => {
-    const base = DRIVERS_2026.find(d => d.id === selectedOriginalDriverId);
+    const base = seasonDrivers.find(d => d.id === selectedOriginalDriverId);
     if (!base) return;
 
     const team = getTeamById(teamSelect.value) || getTeamById(base.team);
@@ -742,7 +746,7 @@ export function openDriverReplacementModal({ race, preselectedDriverId = null, o
 
   // Top banner button: + Add Another Replacement
   document.getElementById('btn-sub-add-another-modal')?.addEventListener('click', () => {
-    const unrep = DRIVERS_2026.find(d => !activeDriverIdMap[d.id]);
+    const unrep = seasonDrivers.find(d => !activeDriverIdMap[d.id]);
     if (unrep) {
       teamSelect.value = unrep.team;
       selectedOriginalDriverId = unrep.id;
@@ -873,7 +877,7 @@ export function openRestoreDriverModal({ race, driverId, onRestored = null }) {
   const container = document.getElementById('modal-container');
   if (!container) return;
 
-  const baseDriver = DRIVERS_2026.find(d => d.id === driverId);
+  const baseDriver = seasonDrivers.find(d => d.id === driverId);
   const activeRep = race.driverReplacements?.[driverId];
   if (!baseDriver) return;
 

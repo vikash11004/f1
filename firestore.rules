@@ -15,6 +15,11 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
+    // Original collections hold the frozen 2026 season.
+    match /{kind}/{entry} {
+      allow read: if isAuthenticated() && kind in ["races","users","predictions","scores","results","drivers","teams"];
+    }
+    match /seasons/2027 {
     // --- Teams & Drivers Collections (Publicly readable) ---
     match /teams/{teamId} {
       allow read: if true;
@@ -91,6 +96,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    }
     // --- Chat Messages Collection ---
     match /messages/{messageId} {
       allow read: if isAuthenticated();

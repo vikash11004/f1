@@ -54,3 +54,11 @@ npm run test:ui
 The test starts its own temporary local server and checks sign-in validation, password visibility, navigation, calendar filtering, standings, prediction selection, mobile layouts, and the failed-connection state. It replaces Firebase **only inside the test browser** with local fixtures and makes no requests or writes to the live project. This does not validate live authentication or Firestore permissions.
 
 Screenshots are written to `/tmp/f1-ui-smoke` by default. Set `F1_SCREENSHOT_DIR` to use another directory, or `CHROMIUM_PATH` to select a Chromium executable. The test uses system Chromium when available and otherwise uses Playwright's installed browser.
+
+## Season rollover
+
+The active app uses Firestore subcollections under `seasons/2027` for the calendar, roster, league members, predictions, scores and results. The 2026 archive reads the original root collections. The same Firebase Authentication accounts work in both seasons. Chat is shared.
+
+Release the included Firestore rules and frontend together. The first admin sign-in seeds the 2027 calendar and roster in one batch. Existing members get a new season profile with zero points when they sign in. The Archive link opens the previous season's weekend results and league standings.
+
+In Race calendar, open a weekend and enter each published session start in UTC. Dates without a start time do not start a midnight countdown. Drivers & Constructors in Results uses full-distance Grand Prix points (25–18–15–12–10–8–6–4–2–1) and Sprint points (8 through 1). It uses confirmed finishing orders and excludes voided sessions. The input model does not record reduced-distance awards, non-classifications or championship penalties.

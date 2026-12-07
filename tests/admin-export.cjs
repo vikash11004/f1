@@ -214,7 +214,7 @@ async function run() {
     });
 
     assert.ok(seasonExportResult.exportedFile, 'Complete Season Excel file should have been exported');
-    assert.match(seasonExportResult.exportedFile, /F1_Predict_2026_Complete_Season_Archive_.*\.xlsx/);
+    assert.match(seasonExportResult.exportedFile, /F1_Predict_2027_Complete_Season_Archive_.*\.xlsx/);
     assert.ok(seasonExportResult.sheetNames.includes('Season Overview'), 'Should include Season Overview');
     assert.ok(seasonExportResult.sheetNames.includes('Weekend Points Matrix'), 'Should include Weekend Points Matrix');
     assert.ok(seasonExportResult.sheetNames.includes('Player Progression'), 'Should include Player Progression');

@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { calendar2027, nextSession, seasonStandings, collectionPath } from '../js/season.js';
+
+assert.equal(calendar2027.length, 24);
+assert.equal(calendar2027.filter(r => r.sprint).length, 10);
+assert.equal(calendar2027.at(-1).dates.race, '2027-12-12');
+const race = {id:'r01', weekendType:'standard', raceDate:'2027-03-14'};
+assert.equal(nextSession([race], 0), null);
+race.sessionTimes = { quali:'2027-03-13T18:00:00Z', race:'2027-03-14T22:00:00+05:30' };
+assert.equal(nextSession([race], 0).key, 'quali');
+const midnight = Date.parse('2027-03-14T00:00:00+05:30');
+assert.equal(nextSession([race], midnight).time - midnight, 22 * 3600 * 1000);
+assert.equal(nextSession([race], midnight + 22 * 3600000), null);
+const lookup = id => ({id, name:id.toUpperCase(), team:'Team A'});
+const weekend = {...race, driverReplacements:{b:{name:'Reserve', team:'Team A'}}};
+const result = {raceId:race.id, calculatedAt:1, session:'race', order:['a','b']};
+const sprint = {...result, session:'sprint', order:['b','a']};
+const ranks = seasonStandings([result,sprint,{...result,session:'quali'},{...result,calculatedAt:null}], [weekend],lookup);
+assert.deepEqual(ranks.drivers.map(r=>[r.name,r.points]), [['A',32],['Reserve',26]]);
+assert.equal(ranks.constructors[0].points,58);
+assert.equal(seasonStandings([{...result,order:['b','a']}],[weekend],lookup).drivers[0].name,'Reserve');
+assert.equal(seasonStandings([result],[{...weekend,cancelledSessions:{race:true}}],lookup).drivers.length,0);
+assert.equal(collectionPath('users'),'seasons/2027/users');
+globalThis.location = {search:'?season=2026'};
+const archive = await import('../js/season.js?archive-test');
+assert.equal(archive.collectionPath('results'),'results');
+assert.equal(archive.seasonYear,2026);
+console.log('PASS calendar, timezone and session rollover, championship awards and season isolation');
