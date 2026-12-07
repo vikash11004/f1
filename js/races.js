@@ -15,7 +15,7 @@ import {
   getDocument,
   serverTimestamp
 } from './firebase.js';
-import { SESSION_KEYS, SESSION_LABELS, isSessionLocked, isSessionUnlockedByAdmin } from './seed.js';
+import { SESSION_KEYS, SESSION_LABELS, SESSION_FULL_LABELS, isSessionLocked, isSessionUnlockedByAdmin, seasonSeedRecords, seedData } from './seed.js';
 import { createTelemetrySVG, renderEmptyStateSVG, getRaceReplacements, getDriver } from './drivers.js';
 import { openDriverReplacementModal, openRestoreDriverModal } from './driver-replacement.js';
 import {
@@ -126,9 +126,41 @@ async function renderRaces(targetRaceId) {
   `;
 
   try {
-    const races = await getAllDocuments('races');
-    races.sort((a, b) => a.round - b.round);
-    _cachedRaces = races; // Update cache
+    let readError;
+    const races = await getAllDocuments('races').catch(error => {
+      if (seasonYear !== 2027) throw error;
+      readError = error;
+      return [];
+    });
+    const scheduleOnly = seasonYear === 2027 && races.length === 0;
+    _cachedRaces = scheduleOnly
+      ? seasonSeedRecords().races.map(race => ({ ...race, scheduleOnly: true }))
+      : races.slice().sort((a, b) => a.round - b.round);
+    if (scheduleOnly) {
+      const notice = document.createElement('p');
+      notice.className = 'text-body-sm text-muted';
+      notice.textContent = readError
+        ? 'Showing the published calendar. Live race status is temporarily unavailable.'
+        : 'Showing the published calendar. Predictions will open when a race weekend is activated.';
+      page.querySelector('#race-list').before(notice);
+      page.querySelectorAll('button[id*="export"]').forEach(button => button.remove());
+      if (isAdmin() && !readError) {
+        const button = document.createElement('button');
+        button.className = 'btn btn-sm btn-primary';
+        button.textContent = 'Initialize 2027 season';
+        page.querySelector('#calendar-count').after(button);
+        button.addEventListener('click', async () => {
+          button.disabled = true;
+          try {
+            await seedData();
+            await renderRaces(targetRaceId);
+          } catch (error) {
+            button.disabled = false;
+            showToast('Season setup failed: ' + error.message, 'error');
+          }
+        });
+      }
+    }
     applyCalendarFilter();
 
     if (targetRaceId) {
@@ -215,7 +247,7 @@ function renderRaceList(races) {
       ? `<span class="badge badge-sprint">SPRINT</span>`
       : `<span class="badge badge-standard">STANDARD</span>`;
 
-    const statusBadge = getStatusBadge(race.status);
+    const statusBadge = race.scheduleOnly ? '' : getStatusBadge(race.status);
 
     const subCount = race.driverReplacements ? Object.keys(race.driverReplacements).length : 0;
     const subBadge = subCount > 0
@@ -223,7 +255,7 @@ function renderRaceList(races) {
       : '';
 
     let adminActionBtn = '';
-    if (admin) {
+    if (admin && !race.scheduleOnly) {
       if (race.status === 'upcoming') {
         adminActionBtn = `<button class="btn btn-sm btn-primary btn-quick-status" data-race-id="${race.id}" data-next-status="active" style="padding: 4px 10px; font-size: var(--text-xs);">Activate Predictions</button>`;
       } else if (race.status === 'active') {
@@ -246,7 +278,7 @@ function renderRaceList(races) {
           </button>
         `;
       }
-    } else {
+    } else if (!race.scheduleOnly) {
       const raceSessions = SESSION_KEYS[race.weekendType] || SESSION_KEYS.standard;
       const hasUnlockedSession = raceSessions.some(s => !isSessionLocked(race, s));
 
@@ -381,6 +413,21 @@ function getStatusBadge(status) {
 function openRacePanel(race) {
   const admin = isAdmin();
   const sessions = SESSION_KEYS[race.weekendType] || SESSION_KEYS.standard;
+  if (race.scheduleOnly) {
+    openSidePanel(`
+      <div class="side-panel-header">
+        <div><h2 class="text-display-sm">${escapeHTML(race.name)}</h2>
+        <p class="text-body-sm text-muted">${formatRound(race.round)} · ${escapeHTML(race.circuit)}</p></div>
+        <button class="btn btn-icon btn-ghost" id="close-panel" aria-label="Close panel">✕</button>
+      </div>
+      <div class="side-panel-body">
+        <p class="text-body-sm">${renderFlag(race.countryFlag, 'flag-inline', race.country)} ${escapeHTML(race.country)} · ${escapeHTML(race.startDate)}</p>
+        <h3 class="text-label">Weekend sessions</h3>
+        <ul>${sessions.map(key => `<li>${SESSION_FULL_LABELS[key]}</li>`).join('')}</ul>
+      </div>`);
+    document.getElementById('close-panel').addEventListener('click', closeSidePanel);
+    return;
+  }
   const replacementsList = getRaceReplacements(race);
   const hasReplacements = replacementsList.length > 0;
 
